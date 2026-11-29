@@ -1361,7 +1361,7 @@
   var impOpen=null,impBusy=false;
   function impField(k,lab,v,ty){return '<label class="im-f"><small>'+lab+'</small><input class="in" type="'+(ty||'text')+'" data-imp="'+k+'" value="'+esc(v||'')+'"'+(ty==='text'||!ty?' maxlength="60"':'')+'></label>'}
   function impSeg(k,lab,g){
-    if(!g)return '<div class="im-seg off"><div class="im-n">'+lab+'</div><p class="im-no">Rien trouvé sur le billet</p></div>';
+    if(!g)return '<div class="im-seg off"><div class="im-n">'+lab+'</div><p class="im-no">Rien trouvé '+(impOpen&&impOpen.src==='agenda'?'dans l\'agenda':'sur le billet')+'</p></div>';
     return '<div class="im-seg"><div class="im-n">'+lab+'</div>'+
       '<div class="im-g3">'+impField(k+'.date','Date',g.date,'date')+impField(k+'.dep','Départ',g.dep,'time')+impField(k+'.arr','Arrivée',g.arr,'time')+'</div>'+
       '<div class="im-g2">'+impField(k+'.from','De',g.from)+impField(k+'.to','À',g.to)+'</div>'+
@@ -1369,7 +1369,7 @@
   function impPanel(){var b=impOpen;
     if(b.err)return '<div class="panel"><div class="pj-title">Billet illisible</div><p class="im-no">'+esc(b.err)+'</p>'+
       '<div class="prow"><button class="btn valid" data-act="sheet-close">Fermer</button></div></div>';
-    return '<div class="panel"><div class="pj-title">Ce que dit le billet</div>'+
+    return '<div class="panel"><div class="pj-title">'+(b.src==='agenda'?'Ce que dit l\'agenda':'Ce que dit le billet')+'</div>'+
       impField('dest','Destination',b.dest)+impSeg('go','Aller',b.go)+impSeg('back','Retour',b.back)+
       '<div class="prow"><button class="lnk" data-act="sheet-close">Annuler</button>'+
       '<button class="btn valid" data-act="imp-create">'+(b.fill?'Compléter le voyage':'Créer le voyage')+'</button></div></div>'}
@@ -1680,6 +1680,27 @@
       '<span class="em" aria-hidden="true">\ud83d\uddd3\ufe0f</span><div class="main"><span class="t">'+esc(EVN[e.id]||e.summary||'Sans titre')+'</span>'+
       '<span class="sub">'+esc(evWhen(e))+'</span>'+(e.location?'<span class="vmeta">'+esc(e.location)+'</span>':'')+'</div></div>'+
       '<button class="sx" data-act="tev-off" data-id="'+esc(e.id)+'" aria-label="Détacher de ce voyage" title="Détacher">\u00d7</button></div></article>'}
+  /* Un événement d'agenda lu comme un billet : c'est tout l'intérêt de le rattacher.
+     L'heure vient de l'événement lui-même ; le titre, le lieu et les notes passent par
+     l'analyseur de billets pour la gare, le numéro de train et la destination. */
+  function evOrig(title){var t=String(title||'').replace(/[\ud83d\ude86\ud83d\ude84\ud83d\ude85\ud83d\ude82\u2708\ufe0f\u2708\ud83d\udeeb\ud83d\udeec\u26f4\ud83d\udea2\ud83d\udecc]/g,' ');
+    var m=/^(.*?)\s*(?:\u2192|->|=>)\s*(.+)$/.exec(t);if(!m)return'';
+    var g=m[1].replace(/\b(train|tgv|ouigo|inoui|intercit[ée]s?|ter|eurostar|thalys|vol|avion|flight|ferry|bateau|bus|navette|trajet|aller|retour)\b/ig,'').replace(/\s+/g,' ').trim();
+    return g.length>1?g:''}
+  function evLeg(e){var i=evInfo(e);if(!i)return null;
+    var ttl=EVN[e.id]||e.summary||'';
+    var txt=[ttl,e.location||'',e.desc||''].filter(Boolean).join('\n');
+    var p=BIL.parse(txt)||{},g=p.go||{};
+    var fin=(e.end&&e.end.dateTime)?new Date(e.end.dateTime):null;
+    return{date:iso(i.d),dep:i.allDay?'':hm(i.d),
+      arr:(fin&&!isNaN(fin.getTime())&&fin>i.d)?hm(fin):(g.arr||''),
+      /* on ne devine une gare que si le titre ressemble à un trajet */
+      from:g.from||evOrig(ttl),to:g.to||((TRIP_RE.test(ttl)||/\u2192|->|=>/.test(ttl))?tripDest(ttl):'')||'',train:g.train||''}}
+  function evFill(t){var EV=t&&tEvs(t);if(!EV||!EV.length)return null;
+    var go=evLeg(EV[0]),back=EV.length>1?evLeg(EV[EV.length-1]):null;
+    if(!go)return null;
+    if(back&&back.date===go.date&&back.dep===go.dep)back=null;
+    return{go:go,back:back,dest:(t.title||BIL.city(go.to)||''),fill:t.id,src:'agenda'}}
   /* Choisir les événements à rattacher : ceux qui tombent pendant le voyage d'abord */
   function evPickPanel(){var t=evPick&&find('voyages',evPick);if(!t)return'<div class="panel"></div>';
     var ids=tEvIds(t),sD=dPart(t.start),eD=dPart(t.end)||sD;
@@ -1694,7 +1715,7 @@
     if(!all.length)h+='<p class="empty">'+(cal.status==='ok'?'Aucun événement dans les 35 prochains jours.':'Agenda indisponible.')+'</p>';
     if(dedans.length)h+='<div class="epk-s">Pendant le voyage</div>'+dedans.map(row).join('');
     if(dehors.length)h+='<div class="epk-s">'+(dedans.length?'Autres':'Prochains événements')+'</div>'+dehors.map(row).join('');
-    return h+'<div class="prow"><button class="btn valid" data-act="sheet-close">Terminé</button></div></div>'}
+    return h+'<div class="prow"><button class="btn valid" data-act="evpick-done">Terminé</button></div></div>'}
   function vSecH(ic,lab,type,act,blab){return '<div class="vsec-h"><h3>'+ic+' '+lab+'</h3>'+
     (type?'<button class="mini" data-act="v-add" data-v="'+type+'">+ Ajouter</button>'
         :act?'<button class="mini" data-act="'+act+'">'+esc(blab||'+ Ajouter')+'</button>':'')+'</div>'}
@@ -1753,7 +1774,8 @@
     h+='<button class="vfold" data-act="tk-fold" aria-expanded="'+vTkOpen+'"><span>\ud83d\uddd3\ufe0f Dans l\'agenda</span><i>'+
       (EV.length?EV.length+' événement'+(EV.length>1?'s':''):'')+'</i><b>'+(vTkOpen?'▾':'▸')+'</b></button>'+
       (vTkOpen?('<div class="vtk">'+EV.map(tEvRow).join('')+
-        '<button class="vtk-b" data-act="tev-add">\ud83d\uddd3\ufe0f Lier un événement</button></div>'):'');
+        '<button class="vtk-b" data-act="tev-add">\ud83d\uddd3\ufe0f Lier un événement</button>'+
+        (EV.length?'<button class="vtk-b" data-act="tev-fill">✨ Remplir le voyage avec ces événements</button>':'')+'</div>'):'');
     var H=kids(t.id,'logement').sort(byStart);
     h+=vSecH('🛏️','Hébergement','logement')+(H.length?H.map(vStay).join(''):'<p class="vempty">Pas encore d\'hébergement.</p>');
     h+=vTodo(t);
@@ -1896,6 +1918,10 @@
         start:mk(g),end:mk(bk),done:false,tk:tk});
       impOpen=null;renderTrips();if(ni)vview(ni,true);toastMsg('Voyage créé depuis le billet')}
     else if(a==='tev-add'){if(vOpen){evPick=vOpen;evEdit=null;renderSheet()}}
+    else if(a==='evpick-done'||a==='tev-fill'){var pvt=find('voyages',a==='tev-fill'?vOpen:evPick);
+      evPick=null;var pb=evFill(pvt);
+      if(pb){impOpen=pb;renderSheet()}else{renderSheet();renderVView();
+        if(a==='tev-fill')toastMsg('Rien à lire dans ces événements')}}
     else if(a==='tev-tog'){var pt=evPick&&find('voyages',evPick);if(pt){
       var pl=tEvIds(pt),pi=pl.indexOf(id);if(pi>=0)pl.splice(pi,1);else pl.push(id);
       tEvSet(pt,pl);renderSheet();renderVView()}}

@@ -684,8 +684,23 @@ def main():
                         page.click('.sheet-card .epk >> nth=0'); page.wait_for_timeout(900)
                         assert page.locator('.sheet-card .epk.on').count() == 1, 'coche'
                         page.screenshot(path=f'{OUT}/{name}-agenda-lier.png')
-                        page.click('.sheet-card .sheet-x'); page.wait_for_timeout(600)
+                        # « Termine » lit les evenements lies et propose de remplir le voyage
+                        page.click('[data-act=evpick-done]'); page.wait_for_timeout(1100)
+                        assert 'agenda' in page.inner_text('.sheet-card .pj-title').lower(), \
+                            page.inner_text('.sheet-card .pj-title')
+                        assert page.input_value('[data-imp="go.date"]') == _d(1)
+                        assert page.input_value('[data-imp="go.dep"]') == '18:00'
+                        assert page.input_value('[data-imp="go.arr"]') == '18:45', 'la fin vient de l evenement'
+                        assert page.input_value('[data-imp=dest]') == 'Quimper', 'le voyage garde son nom'
+                        assert page.input_value('[data-imp="go.to"]') == '', 'pas de gare devinee ici'
+                        assert "l'agenda" in page.inner_text('.sheet-card')
+                        page.screenshot(path=f'{OUT}/{name}-agenda-rempli.png')
+                        page.click('.sheet-card .sheet-x'); page.wait_for_timeout(700)
                         assert page.locator('#vv-body .tev').count() == 1, 'l evenement apparait dans le voyage'
+                        # le bouton « Remplir » rouvre la meme lecture
+                        page.click('#vv-body [data-act=tev-fill]'); page.wait_for_timeout(1000)
+                        assert page.input_value('[data-imp="go.dep"]') == '18:00'
+                        page.click('.sheet-card .sheet-x'); page.wait_for_timeout(700)
                         qv = [r for r in state['voyages'] if r[3] == 'Quimper'][0]
                         assert '"evs"' in qv[11], qv[11]
                         page.screenshot(path=f'{OUT}/{name}-voyage-agenda.png')
