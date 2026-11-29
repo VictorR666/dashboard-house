@@ -605,31 +605,61 @@
   })();
   /* ---- Onglet Agenda : ce qui va se passer dans les prochains jours et semaines ---- */
   var agSel=null;
+  /* ---- Agenda : un calendrier du mois en haut, le jour choisi en dessous ---- */
+  var agSel='',agM=null,agView=lsGet('maison-ag-view')||'mois';
+  function agAll(){var out=[];
+    if(cal.status==='ok')cal.events.forEach(function(e){if(!e||HID.indexOf(e.id)>=0)return;var i=evInfo(e);if(!i)return;
+      out.push({iso:iso(i.d),d:i.d,k:i.allDay?'':hm(i.d),t:EVN[e.id]||e.summary||'Sans titre',
+        id:e.id,type:'ev',loc:e.location||'',fin:(e.end&&e.end.dateTime)?e.end.dateTime:''})});
+    trips().forEach(function(t){var sp=tripSpan(t);if(!sp.s)return;
+      out.push({iso:sp.s,d:parse(sp.s),k:hPart(t.start),t:'Départ · '+t.title,em:tEmo(t),id:t.id,type:'trip'});
+      if(sp.e&&sp.e!==sp.s)out.push({iso:sp.e,d:parse(sp.e),k:hPart(t.end),t:'Retour · '+t.title,em:'🏠',id:t.id,type:'trip'})});
+    out.sort(function(a,b){return a.iso<b.iso?-1:a.iso>b.iso?1:((a.k||'00:00')<(b.k||'00:00')?-1:1)});
+    return out}
+  function agGrid(items){
+    var td=iso(new Date()),sel=agSel||td;
+    var base=agM?new Date(agM):parse(sel)||new Date();
+    var y=base.getFullYear(),mo=base.getMonth();
+    var first=new Date(y,mo,1),dow=(first.getDay()+6)%7;      /* lundi = 0 */
+    var start=new Date(y,mo,1-dow);
+    var by={};items.forEach(function(x){(by[x.iso]=by[x.iso]||[]).push(x)});
+    var weeks=6,sd=parse(sel);
+    if(agView==='semaine'){                                   /* une seule ligne : la semaine du jour choisi */
+      var wd=(sd.getDay()+6)%7;start=new Date(sd.getFullYear(),sd.getMonth(),sd.getDate()-wd);weeks=1}
+    var h='<div class="agc-h"><button class="agc-nav" data-act="ag-prev" aria-label="Avant">‹</button>'+
+      '<b>'+esc(cap(base.toLocaleDateString('fr-FR',{month:'long',year:'numeric'})))+'</b>'+
+      '<button class="agc-nav" data-act="ag-next" aria-label="Après">›</button></div>'+
+      '<div class="agc-d" aria-hidden="true"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span></div><div class="agc-g">';
+    for(var i=0;i<weeks*7;i++){
+      var d=new Date(start.getFullYear(),start.getMonth(),start.getDate()+i),ds=iso(d);
+      var L=by[ds]||[],off=agView==='mois'&&d.getMonth()!==mo;
+      h+='<button class="agc-c'+(off?' off':'')+(ds===td?' td':'')+(ds===sel?' sel':'')+'" data-act="ag-day" data-v="'+ds+'"'+
+        (L.length?' aria-label="'+esc(fmtDay(ds,{weekday:'long',day:'numeric',month:'long'}))+' : '+L.length+'"':'')+'>'+
+        '<i>'+d.getDate()+'</i><u>'+L.slice(0,3).map(function(x){return '<s class="'+(x.type==='trip'?'tr':'ev')+'"></s>'}).join('')+'</u></button>'}
+    return '<div class="agcal">'+h+'</div>'+
+      '<div class="agc-sw"><button class="'+(agView==='mois'?'on':'')+'" data-act="ag-view" data-v="mois">Vue mois</button>'+
+      '<button class="'+(agView==='semaine'?'on':'')+'" data-act="ag-view" data-v="semaine">Vue semaine</button></div>'}
+  function agCard(x){
+    var meta='<span class="agx-m">';
+    if(x.k){meta+='<span>🕐 '+esc(x.k)+(x.fin&&!isNaN(new Date(x.fin))?' → '+esc(hm(new Date(x.fin))):'')+'</span>'}
+    else meta+='<span>🕐 Toute la journée</span>';
+    if(x.loc)meta+='<span>📍 '+esc(x.loc)+'</span>';
+    meta+='</span>';
+    if(x.type==='trip')return '<button class="agx trip" data-act="trip-open" data-id="'+esc(x.id)+'"><span class="agx-r" aria-hidden="true">'+esc(x.em||'🚆')+'</span><span class="agx-b"><b>'+esc(x.t)+'</b>'+meta+'</span></button>';
+    return '<div class="agx" role="button" tabindex="0" data-act="ev-edit" data-id="'+esc(x.id)+'"><span class="agx-r ring" aria-hidden="true"></span><span class="agx-b"><b>'+esc(x.t)+'</b>'+meta+'</span>'+
+      '<button class="evx" data-act="ev-hide" data-id="'+esc(x.id)+'" aria-label="Masquer" title="Masquer">×</button></div>'}
   function renderAgenda(){var el=$('agtab');if(!el||TAB!=='agenda')return;
-    var t0d=t0(),items=[],now=new Date();
-    if(cal.status==='ok')cal.events.forEach(function(e){if(!e||HID.indexOf(e.id)>=0)return;var i=evInfo(e);if(!i||i.n<0)return;if(i.n===0&&!i.allDay&&i.d<now&&now-i.d>3*36e5)return;
-      items.push({n:i.n,k:i.allDay?'':i.d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}),t:EVN[e.id]||e.summary||'Sans titre',id:e.id,type:'ev'})});
-    trips().forEach(function(t){var sp=tripSpan(t);if(!sp.s)return;var a=diff(sp.s),b=sp.e?diff(sp.e):a;
-      if(a>=0&&a<=60)items.push({n:a,k:hPart(t.start),t:'Départ · '+t.title,em:tEmo(t),id:t.id,type:'trip'});
-      if(b>=0&&b<=60&&b!==a)items.push({n:b,k:hPart(t.end),t:'Retour · '+t.title,em:'🏠',id:t.id,type:'trip'})});
-    items.sort(function(x,y){return x.n-y.n||((x.k||'00:00')<(y.k||'00:00')?-1:1)});
-    /* Semaine par semaine, du lundi au dimanche : cette semaine, semaine prochaine, semaine d'après, puis les suivantes si besoin */
-    var dow=(new Date(t0d).getDay()+6)%7,wOf=function(n){return Math.floor((n+dow)/7)};
-    var monday=function(w){var d=new Date(t0d);d.setDate(d.getDate()-dow+7*w);return d};
-    var wName=function(w){return w===0?'Cette semaine':w===1?'Semaine prochaine':w===2?'Semaine d\'après':'Semaine du '+monday(w).toLocaleDateString('fr-FR',{day:'numeric',month:'long'})};
-    var wRange=function(w){var a=monday(w),b=new Date(a);b.setDate(b.getDate()+6);var f=function(d,m){return d.toLocaleDateString('fr-FR',m?{day:'numeric',month:'short'}:{day:'numeric'}).replace('.','')};
-      return 'lun. '+f(a,a.getMonth()!==b.getMonth())+' → dim. '+f(b,true)};
-    var maxW=items.length?wOf(items[items.length-1].n):0,body='';
-    for(var w=0;w<=Math.max(2,maxW);w++){var L=items.filter(function(x){return wOf(x.n)===w});if(w>2&&!L.length)continue;
-      body+='<section class="ag-g'+(w===0?' now':'')+'"><h3>'+esc(wName(w))+'<small>'+esc(wRange(w))+'</small></h3>'+(L.length?L.map(function(x){
-        var d=new Date(t0d);d.setDate(d.getDate()+x.n);var day=x.n===0?'Aujourd\'hui':x.n===1?'Demain':cap(d.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric'}).replace('.',''));
-        var k='<span class="ag-k'+(x.n===0?' td':'')+'"><b>'+esc(day)+'</b>'+(x.k?esc(x.k):'Journée')+'</span>';
-        return x.type==='trip'?'<button class="ag-it trip" data-act="trip-open" data-id="'+esc(x.id)+'">'+k+'<span class="ag-t">'+esc(x.em+' '+x.t)+'</span></button>'
-          :'<div class="ag-it" role="button" tabindex="0" data-act="ev-edit" data-id="'+esc(x.id)+'">'+k+'<span class="ag-t">'+esc(x.t)+'</span><button class="evx" data-act="ev-hide" data-id="'+esc(x.id)+'" aria-label="Masquer" title="Masquer">×</button></div>'}).join('')
-        :'<p class="ag-none">'+(cal.status==='ok'?'Rien de prévu 🐾':cal.status==='loading'?'Chargement…':'—')+'</p>')+'</section>'}
+    var items=agAll(),td=iso(new Date()),sel=agSel||td;
+    var day=items.filter(function(x){return x.iso===sel});
+    var body='<div class="agc-day"><h3>'+esc(cap(fmtDay(sel,{weekday:'long',day:'numeric',month:'long'})))+(sel===td?' · aujourd\'hui':'')+'</h3>'+
+      (day.length?day.map(agCard).join(''):'<p class="ag-none">'+(cal.status==='ok'?'Rien ce jour-là 🐾':cal.status==='loading'?'Chargement…':'—')+'</p>')+'</div>';
+    if(!day.length){var next=items.filter(function(x){return x.iso>sel}).slice(0,3);
+      if(next.length)body+='<div class="agc-day next"><h3>À venir</h3>'+next.map(function(x){
+        return '<div class="agx-n"><span>'+esc(cap(fmtDay(x.iso,{weekday:'short',day:'numeric',month:'short'})))+'</span>'+agCard(x)+'</div>'}).join('')+'</div>'}
     if(cal.status!=='ok'&&cal.status!=='loading')body='<p class="empty">L\'agenda ne répond pas pour le moment.</p>'+body;
     var nHid=cal.status==='ok'?cal.events.filter(function(e){return e&&HID.indexOf(e.id)>=0}).length:0;
-    el.innerHTML='<div class="ag-list">'+body+'</div>'+(nHid?'<button class="lnk ag-hid" data-act="ag-hid">'+nHid+' événement'+(nHid>1?'s':'')+' masqué'+(nHid>1?'s':'')+' · tout réafficher</button>':'')+
+    el.innerHTML=agGrid(items)+body+
+      (nHid?'<button class="lnk ag-hid" data-act="ag-hid">'+nHid+' événement'+(nHid>1?'s':'')+' masqué'+(nHid>1?'s':'')+' · tout réafficher</button>':'')+
       '<a class="ag-gc" href="https://calendar.google.com/calendar/u/0/r/week" target="_blank" rel="noopener noreferrer">Ouvrir Google Agenda ↗</a>'}
   /* Petite fête quand on coche la dernière chose du jour */
   function celebrate(){[].forEach.call(document.querySelectorAll('.k2,.sc-k'),function(k){k.classList.remove('jump');void k.offsetWidth;k.classList.add('jump')});
@@ -2163,8 +2193,17 @@
     else if(a==='cview-open'){cview(true,true)}
     else if(a==='cview-close'){cview(false,true)}
     else if(a==='qview-open'){setTab('quetes')}
-    else if(a==='ag-day'){var nd=Number(b.getAttribute('data-v'));agSel=nd;renderAgenda();var g=document.getElementById('ag-d'+nd);if(g)g.scrollIntoView({block:'start',behavior:'smooth'});else toastMsg('Rien de prévu ce jour-là')}
     else if(a==='ag-hid'){setHid([]);renderAgenda()}
+    else if(a==='ag-day'){agSel=b.getAttribute('data-v')||'';var sd=parse(agSel);
+      if(sd)agM=new Date(sd.getFullYear(),sd.getMonth(),1);renderAgenda()}
+    else if(a==='ag-prev'||a==='ag-next'){var kk=a==='ag-next'?1:-1;
+      if(agView==='semaine'){var s7=parse(agSel||iso(new Date()))||new Date();s7.setDate(s7.getDate()+7*kk);
+        agSel=iso(s7);agM=new Date(s7.getFullYear(),s7.getMonth(),1)}
+      else{var bm=agM?new Date(agM):(parse(agSel||iso(new Date()))||new Date());
+        agM=new Date(bm.getFullYear(),bm.getMonth()+kk,1)}
+      renderAgenda()}
+    else if(a==='ag-view'){agView=b.getAttribute('data-v')==='semaine'?'semaine':'mois';
+      lsSet('maison-ag-view',agView);renderAgenda()}
     else if(a==='qt-done'){qtDone=!qtDone;renderQTab()}
     else if(a==='qt-cat'){qtCat=b.getAttribute('data-v');if(qtCat!=='all'&&!QCATL[qtCat])qtCat='all';try{localStorage.setItem('maison-qcat',qtCat)}catch(e){}renderQTab()}
     else if(a==='qadd3-toggle'){var q3=$('f-qadd3');q3.hidden=!q3.hidden;if(!q3.hidden)$('q-title3').focus()}

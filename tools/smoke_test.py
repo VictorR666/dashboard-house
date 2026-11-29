@@ -196,8 +196,24 @@ def main():
                     page.click('.sc-ev'); page.wait_for_timeout(300)
                     assert page.get_attribute('body', 'data-tab') == 'agenda' and 'Vétérinaire' in page.inner_text('#agtab') and 'Départ · Lisbonne' in page.inner_text('#agtab'), 'onglet Agenda'
                     page.screenshot(path=f'{OUT}/{name}-agenda.png')
-                    txt = page.inner_text('#agtab').lower()
-                    assert 'cette semaine' in txt and 'semaine prochaine' in txt and "semaine d'après" in txt and 'lun.' in txt, 'agenda par semaines'
+                    # calendrier du mois en haut, jour choisi en dessous
+                    assert page.locator('#agtab .agcal .agc-c').count() == 42, 'six semaines'
+                    assert page.locator('#agtab .agc-c.td').count() == 1, 'aujourd hui est marque'
+                    assert page.locator(f'#agtab .agc-c[data-v=\"{_d(1)}\"] s').count() >= 1, 'un point le jour de l evenement'
+                    page.click(f'#agtab .agc-c[data-v=\"{_d(1)}\"]'); page.wait_for_timeout(600)
+                    assert page.locator('#agtab .agc-c.sel').count() == 1
+                    jour = page.inner_text('#agtab .agc-day')
+                    assert 'Vétérinaire' in jour and '18:00' in jour and '18:45' in jour, jour
+                    assert '12 rue des Lilas' in jour, jour
+                    page.screenshot(path=f'{OUT}/{name}-agenda.png')
+                    # bascule mois / semaine
+                    page.click('#agtab [data-act=ag-view][data-v=semaine]'); page.wait_for_timeout(500)
+                    assert page.locator('#agtab .agc-c').count() == 7, 'une seule semaine'
+                    page.click('#agtab [data-act=ag-next]'); page.wait_for_timeout(500)
+                    assert page.locator('#agtab .agc-c.sel').count() == 1, 'la semaine suivante garde un jour choisi'
+                    page.click('#agtab [data-act=ag-view][data-v=mois]'); page.wait_for_timeout(500)
+                    assert page.locator('#agtab .agc-c').count() == 42
+                    page.click(f'#agtab .agc-c[data-v=\"{_d(1)}\"]'); page.wait_for_timeout(600)
                     # toucher un evenement montre ses details avant de pouvoir le renommer
                     page.click('#agtab [data-act=ev-edit] >> nth=0'); page.wait_for_timeout(400)
                     det = page.inner_text('.sheet-card')
