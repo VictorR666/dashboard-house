@@ -995,8 +995,8 @@
   var TRIPEMO=['🚆','🏖️','🏔️','🏙️','🏝️','🎿','⛺','🌍','🗺️','🏰','🌴','❄️','🎒','🚗','🍷'];
   var V_OLD=false,showPast=false,vOpen=null,tEdit=null,lastMulti=null,evPick=null;
   /* La valise reste dépliée : ouverte par défaut, et le choix de la replier est mémorisé */
-  var LS_PACK='maison-pack-open';
-  var vtWhen=null,vtFocus=false,vEmoOpen=false,vPackOpen=lsGet(LS_PACK)!=='0',vDelConfirm=false;
+  var LS_PACK='maison-pack-open',LS_TK='maison-tk-open';
+  var vtWhen=null,vtFocus=false,vEmoOpen=false,vPackOpen=lsGet(LS_PACK)!=='0',vTkOpen=lsGet(LS_TK)==='1',vDelConfirm=false;
   function vType(v){var n=nrm(v);if(!n)return '';
     if(n.indexOf('traj')===0)return 'trajet';if(n.indexOf('transp')===0)return 'transport';
     if(n.indexOf('heberg')===0||n.indexOf('logement')===0||n.indexOf('hotel')===0)return 'logement';
@@ -1717,12 +1717,14 @@
       (vEmoOpen?'<div class="emos pop">'+TRIPEMO.map(function(e){return '<button type="button" class="emo'+(t.emoji===e?' on':'')+'" data-act="trip-emo" data-e="'+e+'" aria-label="Icône '+e+'">'+e+'</button>'}).join('')+'</div>':'')+
       '<div class="vtrip">'+leg('Aller','de l\'aller','start',t.start,sD,0)+leg('Retour','du retour','end',t.end,eD,1)+'</div>'+
       (vCal?rangeCal(sD,eD,vCalM,'vcal',t.id,vCalStep===1?'Et le retour, c\'est quand&nbsp;?':'Quel jour on part&nbsp;?'):'')+
-      impBtn(t.id,'\ud83d\udcc4 Compléter avec un billet')+
       '</section>';
-    /* Les billets de train vivent dans l'agenda : on les rattache au voyage et on les voit ici */
+    /* Billet et agenda : replié par défaut, ça ne doit pas manger la page */
     var EV=tEvs(t);
-    h+=vSecH('\ud83d\uddd3\ufe0f','Dans l\'agenda',null,'tev-add','+ Lier')+
-      (EV.length?EV.map(tEvRow).join(''):'<p class="vempty">Rien de lié.</p>');
+    h+='<button class="vfold" data-act="tk-fold" aria-expanded="'+vTkOpen+'"><span>\ud83c\udfab Billet et agenda</span><i>'+
+      (EV.length?EV.length+' événement'+(EV.length>1?'s':''):'')+'</i><b>'+(vTkOpen?'▾':'▸')+'</b></button>'+
+      (vTkOpen?('<div class="vtk">'+EV.map(tEvRow).join('')+
+        '<button class="vtk-b" data-act="tev-add">\ud83d\uddd3\ufe0f Lier un événement de l\'agenda</button>'+
+        impBtn(t.id,'\ud83d\udcc4 Compléter avec un billet')+'</div>'):'');
     var H=kids(t.id,'logement').sort(byStart);
     h+=vSecH('🛏️','Hébergement','logement')+(H.length?H.map(vStay).join(''):'<p class="vempty">Pas encore d\'hébergement.</p>');
     h+=vTodo(t);
@@ -1904,6 +1906,7 @@
     else if(a==='undo-multi'){if(lastMulti){var l=lastMulti;lastMulti=null;hideToast();l.forEach(function(o){if(!find('voyages',o.id)){S.voyages.push(o);shWrite('voyages',o)}});render()}}
     else if(a==='pack-tog'||a==='pack-del'){t=vOpen&&packOf(vOpen);if(t){var items=pitems(t.items),i=Number(b.getAttribute('data-i'));
       if(items[i]){if(a==='pack-tog')items[i].done=!items[i].done;else items.splice(i,1);setPack(vOpen,items)}}}
+    else if(a==='tk-fold'){vTkOpen=!vTkOpen;lsSet(LS_TK,vTkOpen?'1':'0');vPaint()}
     else if(a==='pk-who'){pkWho=b.getAttribute('data-v')||'';lsSet(LS_WHO,pkWho);vPaint()}
     else if(a==='pack-ren'){packRen(b)}
     else if(a==='pack-reset'){t=vOpen&&packOf(vOpen);if(t)updUndo('voyages',t.id,{items:t.items.map(function(x){return x.h?{h:x.h}:pcopy(x,false)})},'Valise décochée')}

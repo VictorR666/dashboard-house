@@ -594,6 +594,9 @@ def main():
                         assert page.is_visible('#vview'), 'le voyage créé s\'ouvre'
                         assert 'Bordeaux' in page.inner_text('#vv-title')
                         # un voyage cree depuis l'agenda garde ses deux trajets rattaches
+                        assert not page.is_visible('#vv-body .vtk'), 'billet et agenda sont replies'
+                        assert '2 evenements' in _noacc(page.inner_text('#vv-body [data-act=tk-fold]'))
+                        page.click('#vv-body [data-act=tk-fold]'); page.wait_for_timeout(600)
                         assert page.locator('#vv-body .tev').count() == 2, 'les deux evenements sont lies'
                         lies = page.inner_text('#vv-body')
                         assert 'Train Paris' in lies and 'Train Bordeaux' in lies, lies
@@ -656,7 +659,7 @@ def main():
                         page.fill('#vv-body [data-trip=endA]', '23:05'); page.wait_for_timeout(1100)
                         assert '23:05' in [r for r in state['voyages'] if r[3] == 'Quimper'][0][11]
                         # lier un evenement d'agenda a ce voyage, puis le detacher
-                        assert 'Rien de li' in page.inner_text('#vv-body'), 'aucun evenement au depart'
+                        assert page.locator('#vv-body .tev').count() == 0, 'aucun evenement au depart'
                         page.click('#vv-body [data-act=tev-add]'); page.wait_for_timeout(400)
                         assert page.locator('.sheet-card .epk').count() >= 3, 'la liste des evenements'
                         page.click('.sheet-card .epk >> nth=0'); page.wait_for_timeout(900)
