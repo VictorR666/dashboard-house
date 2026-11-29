@@ -663,7 +663,10 @@ def main():
                             'PARIS MONTPARNASSE 1 ET 2 07h10', 'QUIMPER 11h28', 'TGV INOUI 8613',
                             'RETOUR', _fr_date(_d(45)),
                             'QUIMPER 18h02', 'PARIS MONTPARNASSE 1 ET 2 22h16', 'TGV INOUI 8688'])
-                        page.set_input_files('#vv-body [data-billet]', pdf2); page.wait_for_timeout(1900)
+                        # l'import PDF vit maintenant dans la section Billets du voyage
+                        page.click('[data-act=bil-open]'); page.wait_for_timeout(600)
+                        assert page.locator('.sheet-card [data-billet]').count() == 1, 'le bouton est dans Billets'
+                        page.set_input_files('.sheet-card [data-billet]', pdf2); page.wait_for_timeout(1900)
                         assert page.input_value('[data-imp=dest]') == 'Quimper', 'le voyage garde son nom'
                         assert 'Completer le voyage' in _noacc(page.inner_text('.sheet-card'))
                         page.click('[data-act=imp-create]'); page.wait_for_timeout(1500)

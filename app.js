@@ -1384,17 +1384,17 @@
   function impRead(file,fill){
     if(!file)return;
     if(!/\.pdf$/i.test(file.name||'')&&file.type!=='application/pdf'){
-      impOpen={err:'Seuls les PDF peuvent être lus : une photo ou une capture d\'écran ne contient pas de texte.'};renderSheet();return}
+      bilPop=null;impOpen={err:'Seuls les PDF peuvent être lus : une photo ou une capture d\'écran ne contient pas de texte.'};renderSheet();return}
     impBusy=true;impPaint();
     file.arrayBuffer().then(PDF.read).then(function(txt){
       impBusy=false;impPaint();
       if(!txt||txt.replace(/\s/g,'').length<20){
-        impOpen={err:'Aucun texte dans ce PDF : c\'est sans doute une image scannée.'};renderSheet();return}
+        bilPop=null;impOpen={err:'Aucun texte dans ce PDF : c\'est sans doute une image scannée.'};renderSheet();return}
       var b=BIL.parse(txt);
-      if(!b.go){impOpen={err:'Ni date ni horaire trouvés dans ce billet.'};renderSheet();return}
+      if(!b.go){bilPop=null;impOpen={err:'Ni date ni horaire trouvés dans ce billet.'};renderSheet();return}
       if(fill){var ft=find('voyages',fill);
         if(ft){b.fill=fill;if(ft.title)b.dest=ft.title}}   /* on ne renomme pas un voyage déjà nommé */
-      impOpen=b;renderSheet()
+      bilPop=null;impOpen=b;renderSheet()
     }).catch(function(){impBusy=false;impPaint();
       impOpen={err:'Ce PDF n\'a pas pu être ouvert.'};renderSheet()})}
   function impTk(g){if(!g)return null;
@@ -1750,11 +1750,10 @@
       '</section>';
     /* Billet et agenda : replié par défaut, ça ne doit pas manger la page */
     var EV=tEvs(t);
-    h+='<button class="vfold" data-act="tk-fold" aria-expanded="'+vTkOpen+'"><span>\ud83c\udfab Billet et agenda</span><i>'+
+    h+='<button class="vfold" data-act="tk-fold" aria-expanded="'+vTkOpen+'"><span>\ud83d\uddd3\ufe0f Dans l\'agenda</span><i>'+
       (EV.length?EV.length+' événement'+(EV.length>1?'s':''):'')+'</i><b>'+(vTkOpen?'▾':'▸')+'</b></button>'+
       (vTkOpen?('<div class="vtk">'+EV.map(tEvRow).join('')+
-        '<button class="vtk-b" data-act="tev-add">\ud83d\uddd3\ufe0f Lier un événement de l\'agenda</button>'+
-        impBtn(t.id,'\ud83d\udcc4 Compléter avec un billet')+'</div>'):'');
+        '<button class="vtk-b" data-act="tev-add">\ud83d\uddd3\ufe0f Lier un événement</button></div>'):'');
     var H=kids(t.id,'logement').sort(byStart);
     h+=vSecH('🛏️','Hébergement','logement')+(H.length?H.map(vStay).join(''):'<p class="vempty">Pas encore d\'hébergement.</p>');
     h+=vTodo(t);
@@ -1845,9 +1844,10 @@
   /* Billets : pop-up de confirmation avant d'ouvrir un lien externe, ou pour le régler */
   function bilPanel(){var t=vOpen&&find('voyages',vOpen);if(!t)return '';var lk=safeUrl(t.link),dom=lk.replace(/^https?:\/\/(www\.)?/,'').split('/')[0];
     var form='<div class="lab">Lien vers les billets</div><input class="in" type="url" inputmode="url" maxlength="500" data-bil value="'+esc(t.link||'')+'" placeholder="https://…" aria-label="Lien vers les billets">';
-    if(lk&&!bilPop.edit)return '<div class="panel bil"><div class="pj-title">🎟️ Billets</div><div class="bil-warn">⚠️ Attention, cela va ouvrir un lien externe :<b>'+esc(dom)+'</b></div>'+
+    var pdf=impBtn(t.id,'\ud83d\udcc4 Importer un billet PDF');   /* lu sur l'appareil, puis oublié */
+    if(lk&&!bilPop.edit)return '<div class="panel bil"><div class="pj-title">🎟️ Billets</div><div class="bil-warn">⚠️ Attention, cela va ouvrir un lien externe :<b>'+esc(dom)+'</b></div>'+pdf+
       '<div class="prow bil-row"><button class="btn ghost" data-act="bil-edit">Modifier le lien</button><a class="btn valid" href="'+esc(lk)+'" target="_blank" rel="noopener noreferrer" data-close>Valider</a></div></div>';
-    return '<div class="panel bil"><div class="pj-title">🎟️ Billets</div>'+(lk?'':'<div class="bil-warn">⚠️ Attention, aucun lien programmé pour les billets.</div>')+form+
+    return '<div class="panel bil"><div class="pj-title">🎟️ Billets</div>'+(lk?'':'<div class="bil-warn">⚠️ Attention, aucun lien programmé pour les billets.</div>')+form+pdf+
       '<div class="prow bil-row">'+(lk?'<button class="btn ghost" data-act="bil-cancel">Annuler</button>':'')+'<button class="btn valid" data-act="bil-save">Enregistrer</button></div></div>'}
   function bilSave(){var i=document.querySelector('.sheet-card [data-bil]'),v=i?i.value.trim():'';var u=v?safeUrl(v):'';
     if(v&&!u){i.focus();toastMsg('Lien invalide');return}
