@@ -414,7 +414,6 @@
       iconField(grpEdit.emoji,'data-grp="name"',grpEdit.name,'Vélo, Voiture, Potager…','data-act="grp-emo"',GEMO,grpEdit.emoji)+
       '<div class="prow">'+(grpEdit.id==='new'?'':'<button class="lnk del" data-act="grp-del">Supprimer</button>')+'<button class="btn valid" data-act="grp-save">Valider</button></div></div></div>';
       sh.hidden=false;var gqi=sh.querySelector('[data-grp]');if(gqi&&grpEdit.id==='new')gqi.focus();return}
-    if(evPick&&!evEdit){sh.innerHTML='<div class="sheet-bg" data-act="sheet-close"></div><div class="sheet-card" role="dialog" aria-modal="true" aria-label="Lier à l\'agenda"><button class="sheet-x" data-act="sheet-close" aria-label="Fermer">\u00d7</button>'+evPickPanel()+'</div>';sh.hidden=false;return}
     if(evEdit){sh.innerHTML='<div class="sheet-bg" data-act="sheet-close"></div><div class="sheet-card" role="dialog" aria-modal="true" aria-label="Événement"><button class="sheet-x" data-act="sheet-close" aria-label="Fermer">×</button>'+evPanel()+'</div>';sh.hidden=false;var ei=sh.querySelector('[data-evn]');if(ei){ei.focus();ei.select()}return}
     if(agOpen&&!evEdit){sh.innerHTML='<div class="sheet-bg" data-act="sheet-close"></div><div class="sheet-card wide" role="dialog" aria-modal="true" aria-label="Agenda"><button class="sheet-x" data-act="sheet-close" aria-label="Fermer">×</button>'+agendaPanel()+'</div>';sh.hidden=false;return}
     if(impOpen){sh.innerHTML='<div class="sheet-bg" data-act="sheet-close"></div><div class="sheet-card" role="dialog" aria-modal="true" aria-label="Billet"><button class="sheet-x" data-act="sheet-close" aria-label="Fermer">\u00d7</button>'+impPanel()+'</div>';sh.hidden=false;return}
@@ -1024,10 +1023,10 @@
      Pas de fichier : un billet = une référence + un lien (le script n'a volontairement pas accès à Drive). */
   var VT={voyage:'Voyage',trajet:'Trajet',transport:'Transport sur place',logement:'Hébergement',activite:'Activité',valise:'Valise'};
   var TRIPEMO=['🚆','🏖️','🏔️','🏙️','🏝️','🎿','⛺','🌍','🗺️','🏰','🌴','❄️','🎒','🚗','🍷'];
-  var V_OLD=false,showPast=false,vOpen=null,tEdit=null,lastMulti=null,evPick=null;
+  var V_OLD=false,showPast=false,vOpen=null,tEdit=null,lastMulti=null;
   /* La valise reste dépliée : ouverte par défaut, et le choix de la replier est mémorisé */
-  var LS_PACK='maison-pack-open',LS_TK='maison-tk-open';
-  var vtWhen=null,vtFocus=false,vEmoOpen=false,vPackOpen=lsGet(LS_PACK)!=='0',vTkOpen=lsGet(LS_TK)==='1',vDelConfirm=false;
+  var LS_PACK='maison-pack-open';
+  var vtWhen=null,vtFocus=false,vEmoOpen=false,vPackOpen=lsGet(LS_PACK)!=='0',vDelConfirm=false;
   function vType(v){var n=nrm(v);if(!n)return '';
     if(n.indexOf('traj')===0)return 'trajet';if(n.indexOf('transp')===0)return 'transport';
     if(n.indexOf('heberg')===0||n.indexOf('logement')===0||n.indexOf('hotel')===0)return 'logement';
@@ -1370,8 +1369,7 @@
   function impPanel(){var b=impOpen;
     if(b.err)return '<div class="panel"><div class="pj-title">Billet illisible</div><p class="im-no">'+esc(b.err)+'</p>'+
       '<div class="prow"><button class="btn valid" data-act="sheet-close">Fermer</button></div></div>';
-    return '<div class="panel"><div class="pj-title">'+(b.src==='agenda'?'Ce que dit l\'agenda':'Ce que dit le billet')+'</div>'+
-      (b.src==='agenda'&&!calRich()?'<p class="im-warn">Le script Google n\'envoie encore que le titre et l\'heure de début : ni heure de fin, ni lieu, ni notes. Il faut le redéployer pour que la lecture soit complète.</p>':'')+
+    return '<div class="panel"><div class="pj-title">'+'Ce que dit le billet'+'</div>'+
       impField('dest','Destination',b.dest)+impSeg('go','Aller',b.go)+impSeg('back','Retour',b.back)+
       '<div class="prow"><button class="lnk" data-act="sheet-close">Annuler</button>'+
       '<button class="btn valid" data-act="imp-create">'+(b.fill?'Compléter le voyage':'Créer le voyage')+'</button></div></div>'}
@@ -1429,6 +1427,15 @@
     }
     return null;
   }
+  /* Ce que les événements d'agenda disent du trajet : arrivée, gares, numéro de train.
+     Pris automatiquement à la création du voyage — aucun bouton, aucune liaison à gérer. */
+  function guessTk(g){var tk={};
+    (g&&g.ids||[]).forEach(function(eid,n){
+      var ge=(cal.status==='ok'?cal.events:[]).filter(function(x){return x&&x.id===eid})[0];if(!ge)return;
+      var lg=evLeg(ge);if(!lg)return;var o={};
+      ['arr','from','to','train'].forEach(function(k){if(lg[k])o[k]=lg[k]});
+      if(Object.keys(o).length)tk[n===0?'go':'back']=o});
+    return Object.keys(tk).length?tk:null}
   function tripGuessHtml(){
     var g=tripGuess();if(!g)return '';
     var dd=fmtDay(iso(g.start),{day:'numeric',month:'short'})+(g.end?' → '+fmtDay(iso(g.end),{day:'numeric',month:'short'}):'');
@@ -1670,24 +1677,6 @@
     return '<span class="flap" role="timer" data-cd="'+da.d.getTime()+'">'+flapInner(da.d-Date.now())+'</span>'+
       '<span class="vcd-sub">Départ '+esc(relDay(dPart(t.start)))+(da.exact?' à '+esc(hPart(t.start)):'')+'</span>'}
   /* Événements d'agenda rattachés à un voyage : les billets de train vivent souvent là */
-  function tEvIds(t){return Array.isArray(t.evs)?t.evs.filter(Boolean).map(String):[]}
-  function tEvs(t){var ids=tEvIds(t);if(!ids.length||cal.status!=='ok')return[];
-    return cal.events.filter(function(e){return e&&ids.indexOf(e.id)>=0})
-      .sort(function(a,b){var x=evInfo(a),y=evInfo(b);return(x?+x.d:0)-(y?+y.d:0)})}
-  function tEvSet(t,ids){upd('voyages',t.id,{evs:ids.length?ids:null})}
-  function evWhen(e){var i=evInfo(e);if(!i)return'';
-    var d=cap(fmtDay(iso(i.d),{weekday:'short',day:'numeric',month:'short'}));
-    if(i.allDay)return d+' \u00b7 toute la journ\u00e9e';
-    var f=(e.end&&e.end.dateTime)?new Date(e.end.dateTime):null;
-    return d+' \u00b7 '+hm(i.d)+((f&&!isNaN(f.getTime())&&f>i.d)?' \u2192 '+hm(f):'')}
-  function tEvRow(e){
-    return '<article class="vcard tev"><div class="vc-top"><div class="vc-h" role="button" tabindex="0" data-act="ev-edit" data-id="'+esc(e.id)+'" aria-label="Détails : '+esc(EVN[e.id]||e.summary||'')+'">'+
-      '<span class="em" aria-hidden="true">\ud83d\uddd3\ufe0f</span><div class="main"><span class="t">'+esc(EVN[e.id]||e.summary||'Sans titre')+'</span>'+
-      '<span class="sub">'+esc(evWhen(e))+'</span>'+(e.location?'<span class="vmeta">'+esc(e.location)+'</span>':'')+'</div></div>'+
-      '<button class="sx" data-act="tev-off" data-id="'+esc(e.id)+'" aria-label="Détacher de ce voyage" title="Détacher">\u00d7</button></div></article>'}
-  /* Un événement d'agenda lu comme un billet : c'est tout l'intérêt de le rattacher.
-     L'heure vient de l'événement lui-même ; le titre, le lieu et les notes passent par
-     l'analyseur de billets pour la gare, le numéro de train et la destination. */
   function evOrig(title){var t=String(title||'').replace(/[\ud83d\ude86\ud83d\ude84\ud83d\ude85\ud83d\ude82\u2708\ufe0f\u2708\ud83d\udeeb\ud83d\udeec\u26f4\ud83d\udea2\ud83d\udecc]/g,' ');
     var m=/^(.*?)\s*(?:\u2192|->|=>)\s*(.+)$/.exec(t);if(!m)return'';
     var g=m[1].replace(/\b(train|tgv|ouigo|inoui|intercit[ée]s?|ter|eurostar|thalys|vol|avion|flight|ferry|bateau|bus|navette|trajet|aller|retour)\b/ig,'').replace(/\s+/g,' ').trim();
@@ -1703,27 +1692,8 @@
       arr:(fin&&!isNaN(fin.getTime())&&fin>i.d)?hm(fin):(g.arr||''),
       /* On ne devine rien de plus : une gare seulement si le titre ressemble vraiment à un
          trajet, et jamais d'heure inventée — un champ vide vaut mieux qu'un champ faux. */
-      from:g.from||evOrig(ttl),to:g.to||((TRIP_RE.test(ttl)||/\u2192|->|=>/.test(ttl))?tripDest(ttl):'')||'',train:g.train||''}}
-  function evFill(t){var EV=t&&tEvs(t);if(!EV||!EV.length)return null;
-    var go=evLeg(EV[0]),back=EV.length>1?evLeg(EV[EV.length-1]):null;
-    if(!go)return null;
-    if(back&&back.date===go.date&&back.dep===go.dep)back=null;
-    return{go:go,back:back,dest:(t.title||BIL.city(go.to)||''),fill:t.id,src:'agenda'}}
-  /* Choisir les événements à rattacher : ceux qui tombent pendant le voyage d'abord */
-  function evPickPanel(){var t=evPick&&find('voyages',evPick);if(!t)return'<div class="panel"></div>';
-    var ids=tEvIds(t),sD=dPart(t.start),eD=dPart(t.end)||sD;
-    var all=(cal.status==='ok'?cal.events:[]).filter(function(e){return e&&evInfo(e)})
-      .sort(function(a,b){return +evInfo(a).d-+evInfo(b).d});
-    var dur=function(e){var d=iso(evInfo(e).d);return sD&&d>=sD&&d<=eD},dedans=all.filter(dur),dehors=all.filter(function(e){return !dur(e)});
-    var row=function(e){var on=ids.indexOf(e.id)>=0;
-      return '<button type="button" class="epk'+(on?' on':'')+'" data-act="tev-tog" data-id="'+esc(e.id)+'">'+
-        '<span class="epk-c" aria-hidden="true">'+(on?CHECK:'')+'</span>'+
-        '<span class="epk-m"><b>'+esc(EVN[e.id]||e.summary||'Sans titre')+'</b><small>'+esc(evWhen(e))+'</small></span></button>'};
-    var h='<div class="panel"><div class="pj-title">Lier à l\'agenda</div>';
-    if(!all.length)h+='<p class="empty">'+(cal.status==='ok'?'Aucun événement dans les 35 prochains jours.':'Agenda indisponible.')+'</p>';
-    if(dedans.length)h+='<div class="epk-s">Pendant le voyage</div>'+dedans.map(row).join('');
-    if(dehors.length)h+='<div class="epk-s">'+(dedans.length?'Autres':'Prochains événements')+'</div>'+dehors.map(row).join('');
-    return h+'<div class="prow"><button class="btn valid" data-act="evpick-done">Terminé</button></div></div>'}
+      from:g.from||evOrig(ttl),to:g.to||((TRIP_RE.test(ttl)||/\u2192|->|=>/.test(ttl))?tripDest(ttl):'')||'',
+      train:g.train||(/\b((?:TGV|OUIGO|INOUI|INTERCIT[EÉ]S|TER|EUROSTAR|THALYS|LYRIA|ICE|RENFE|AVE|VOL|FLIGHT)(?:\s+[A-Z]+)*\s*\d{1,5})\b/i.exec(txt)||[])[1]||''}}
   function vSecH(ic,lab,type,act,blab){return '<div class="vsec-h"><h3>'+ic+' '+lab+'</h3>'+
     (type?'<button class="mini" data-act="v-add" data-v="'+type+'">+ Ajouter</button>'
         :act?'<button class="mini" data-act="'+act+'">'+esc(blab||'+ Ajouter')+'</button>':'')+'</div>'}
@@ -1777,13 +1747,6 @@
       '<div class="vtrip">'+leg('Aller','de l\'aller','start',t.start,sD,0)+leg('Retour','du retour','end',t.end,eD,1)+'</div>'+
       (vCal?rangeCal(sD,eD,vCalM,'vcal',t.id,vCalStep===1?'Et le retour, c\'est quand&nbsp;?':'Quel jour on part&nbsp;?'):'')+
       '</section>';
-    /* Billet et agenda : replié par défaut, ça ne doit pas manger la page */
-    var EV=tEvs(t);
-    h+='<button class="vfold" data-act="tk-fold" aria-expanded="'+vTkOpen+'"><span>\ud83d\uddd3\ufe0f Dans l\'agenda</span><i>'+
-      (EV.length?EV.length+' événement'+(EV.length>1?'s':''):'')+'</i><b>'+(vTkOpen?'▾':'▸')+'</b></button>'+
-      (vTkOpen?('<div class="vtk">'+EV.map(tEvRow).join('')+
-        '<button class="vtk-b" data-act="tev-add">\ud83d\uddd3\ufe0f Lier un événement</button>'+
-        (EV.length?'<button class="vtk-b" data-act="tev-fill">✨ Remplir le voyage avec ces événements</button>':'')+'</div>'):'');
     var H=kids(t.id,'logement').sort(byStart);
     h+=vSecH('🛏️','Hébergement','logement')+(H.length?H.map(vStay).join(''):'<p class="vempty">Pas encore d\'hébergement.</p>');
     h+=vTodo(t);
@@ -1906,7 +1869,7 @@
     else if(a==='tguess-add'){var g=tripGuess();if(g&&g.id===id){
       var ni=addDoc('voyages',{trip:'',type:'voyage',title:g.dest,emoji:g.emoji,
         start:iso(g.start)+' '+pad(g.start.getHours())+':'+pad(g.start.getMinutes()),
-        end:g.end?iso(g.end)+' '+pad(g.end.getHours())+':'+pad(g.end.getMinutes()):'',done:false,evs:g.ids});
+        end:g.end?iso(g.end)+' '+pad(g.end.getHours())+':'+pad(g.end.getMinutes()):'',done:false,tk:guessTk(g)});
       renderTrips();if(ni)vview(ni,true);toastMsg('Voyage créé depuis l\'agenda')}}
     else if(a==='trip-new'){if(V_OLD){toastMsg('Publie d\'abord la nouvelle version du script Google');return true}var nid=addDoc('voyages',{type:'voyage',trip:'',title:'Nouveau voyage',emoji:'🚆',start:'',end:'',done:false});
       vNew=nid;vEmoOpen=false;vDelConfirm=false;vBilEdit=false;setTab('voyage');vview(nid,true);
@@ -1925,16 +1888,6 @@
       var ni=addDoc('voyages',{type:'voyage',trip:'',title:ib.dest||'Voyage',emoji:'\ud83d\ude86',
         start:mk(g),end:mk(bk),done:false,tk:tk});
       impOpen=null;renderTrips();if(ni)vview(ni,true);toastMsg('Voyage créé depuis le billet')}
-    else if(a==='tev-add'){if(vOpen){evPick=vOpen;evEdit=null;renderSheet()}}
-    else if(a==='evpick-done'||a==='tev-fill'){var pvt=find('voyages',a==='tev-fill'?vOpen:evPick);
-      evPick=null;var pb=evFill(pvt);
-      if(pb){impOpen=pb;renderSheet()}else{renderSheet();renderVView();
-        if(a==='tev-fill')toastMsg('Rien à lire dans ces événements')}}
-    else if(a==='tev-tog'){var pt=evPick&&find('voyages',evPick);if(pt){
-      var pl=tEvIds(pt),pi=pl.indexOf(id);if(pi>=0)pl.splice(pi,1);else pl.push(id);
-      tEvSet(pt,pl);renderSheet();renderVView()}}
-    else if(a==='tev-off'){var ot=vOpen&&find('voyages',vOpen);if(ot){
-      var ol=tEvIds(ot),oi=ol.indexOf(id);if(oi>=0){ol.splice(oi,1);tEvSet(ot,ol);renderVView()}}}
     else if(a==='trips-past'){showPast=!showPast;renderTrips()}
     else if(a==='vview-close'){vCal=false;vCalStep=0;vview(null,true)}
     else if(a==='trip-ok'){var tt=vOpen&&find('voyages',vOpen);if(tt){
@@ -1970,7 +1923,6 @@
     else if(a==='undo-multi'){if(lastMulti){var l=lastMulti;lastMulti=null;hideToast();l.forEach(function(o){if(!find('voyages',o.id)){S.voyages.push(o);shWrite('voyages',o)}});render()}}
     else if(a==='pack-tog'||a==='pack-del'){t=vOpen&&packOf(vOpen);if(t){var items=pitems(t.items),i=Number(b.getAttribute('data-i'));
       if(items[i]){if(a==='pack-tog')items[i].done=!items[i].done;else items.splice(i,1);setPack(vOpen,items)}}}
-    else if(a==='tk-fold'){vTkOpen=!vTkOpen;lsSet(LS_TK,vTkOpen?'1':'0');vPaint()}
     else if(a==='pk-who'){pkWho=b.getAttribute('data-v')||'';lsSet(LS_WHO,pkWho);vPaint()}
     else if(a==='pack-ren'){packRen(b)}
     else if(a==='pack-reset'){t=vOpen&&packOf(vOpen);if(t)updUndo('voyages',t.id,{items:t.items.map(function(x){return x.h?{h:x.h}:pcopy(x,false)})},'Valise décochée')}
@@ -2176,7 +2128,7 @@
       if(pv&&pq){upd('projects',id,{steps:steps(pq).concat([{t:pv,done:false}])})}
       projId=null;confirmDel=null;renderSheet()}
     else if(vClick(a,b,id)){}
-    else if(a==='sheet-close'){iconOpen=false;impOpen=null;evPick=null;tEdit=null;tplMgr=false;tplEdit=null;bilPop=null;grpEdit=null;qCal=null;if(evEdit){evEdit=null;renderSheet();return}agOpen=false;evEdit=null;wishOpen=null;projId=null;openId=null;histFor=null;confirmDel=null;renderSheet()}
+    else if(a==='sheet-close'){iconOpen=false;impOpen=null;tEdit=null;tplMgr=false;tplEdit=null;bilPop=null;grpEdit=null;qCal=null;if(evEdit){evEdit=null;renderSheet();return}agOpen=false;evEdit=null;wishOpen=null;projId=null;openId=null;histFor=null;confirmDel=null;renderSheet()}
     else if(a==='care-add'){var csec2=b.closest('section'),cf=csec2&&csec2.querySelector('form.care-add');if(cf){cf.hidden=!cf.hidden;if(!cf.hidden)cf.querySelector('input').focus()}}
     else if(a==='care-chk'){careToggle(id)}
     else if(a==='hub-go'){hubGo(b.getAttribute('data-v'))}

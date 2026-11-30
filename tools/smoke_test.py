@@ -65,8 +65,13 @@ def handle(route):
                          'end': {'dateTime': (datetime.date.today() + datetime.timedelta(days=1)).strftime('%Y-%m-%dT18:45:00')},
                          'location': '12 rue des Lilas, Paris', 'cal': 'Maison',
                          'desc': 'Apporter le carnet de santé de Kimchi'},
-                        {'id': 'e2', 'summary': 'Train Paris → Bordeaux', 'start': {'dateTime': (datetime.date.today() + datetime.timedelta(days=26)).strftime('%Y-%m-%dT09:12:00')}},
-                        {'id': 'e3', 'summary': 'Train Bordeaux → Paris', 'start': {'dateTime': (datetime.date.today() + datetime.timedelta(days=29)).strftime('%Y-%m-%dT17:40:00')}}]}
+                        {'id': 'e2', 'summary': 'Train Paris → Bordeaux',
+                         'start': {'dateTime': (datetime.date.today() + datetime.timedelta(days=26)).strftime('%Y-%m-%dT09:12:00')},
+                         'end': {'dateTime': (datetime.date.today() + datetime.timedelta(days=26)).strftime('%Y-%m-%dT11:24:00')},
+                         'desc': 'TGV INOUI 8537 — voiture 12 — place 45'},
+                        {'id': 'e3', 'summary': 'Train Bordeaux → Paris',
+                         'start': {'dateTime': (datetime.date.today() + datetime.timedelta(days=29)).strftime('%Y-%m-%dT17:40:00')},
+                         'end': {'dateTime': (datetime.date.today() + datetime.timedelta(days=29)).strftime('%Y-%m-%dT19:52:00')}}]}
     elif body['a'] == 'put':
         rows = state[body['t']]
         for i, x in enumerate(rows):
@@ -609,13 +614,13 @@ def main():
                         assert page.locator('.tguess').count() == 0, 'la proposition disparaît une fois le voyage créé'
                         assert page.is_visible('#vview'), 'le voyage créé s\'ouvre'
                         assert 'Bordeaux' in page.inner_text('#vv-title')
-                        # un voyage cree depuis l'agenda garde ses deux trajets rattaches
-                        assert not page.is_visible('#vv-body .vtk'), 'billet et agenda sont replies'
-                        assert '2 evenements' in _noacc(page.inner_text('#vv-body [data-act=tk-fold]'))
-                        page.click('#vv-body [data-act=tk-fold]'); page.wait_for_timeout(600)
-                        assert page.locator('#vv-body .tev').count() == 2, 'les deux evenements sont lies'
-                        lies = page.inner_text('#vv-body')
-                        assert 'Train Paris' in lies and 'Train Bordeaux' in lies, lies
+                        # un voyage cree depuis l'agenda prend les horaires tout seul, sans bouton
+                        bdx = [r for r in state['voyages'] if r[3] == 'Bordeaux'][0]
+                        assert '"from": "Paris"' in bdx[11].replace('":"', '": "'), bdx[11]
+                        assert '11:24' in bdx[11], 'l heure d arrivee vient de l evenement'
+                        assert '8537' in bdx[11], 'le numero de train vient des notes'
+                        assert page.locator('#vv-body .vl-tk').count() >= 1, 'ce que disait l agenda'
+                        assert not page.is_visible('[data-act=tev-add]'), 'plus de bouton de liaison'
                         # les heures sont lisibles, une ligne par trajet
                         assert page.locator('#vv-body .vleg').count() == 2
                         assert 'aller' in page.inner_text('#vv-body .vleg >> nth=0').lower()
@@ -677,43 +682,6 @@ def main():
                         # l'heure d'arrivee se corrige a la main
                         page.fill('#vv-body [data-trip=endA]', '23:05'); page.wait_for_timeout(1100)
                         assert '23:05' in [r for r in state['voyages'] if r[3] == 'Quimper'][0][11]
-                        # lier un evenement d'agenda a ce voyage, puis le detacher
-                        assert page.locator('#vv-body .tev').count() == 0, 'aucun evenement au depart'
-                        page.click('#vv-body [data-act=tev-add]'); page.wait_for_timeout(400)
-                        assert page.locator('.sheet-card .epk').count() >= 3, 'la liste des evenements'
-                        page.click('.sheet-card .epk >> nth=0'); page.wait_for_timeout(900)
-                        assert page.locator('.sheet-card .epk.on').count() == 1, 'coche'
-                        page.screenshot(path=f'{OUT}/{name}-agenda-lier.png')
-                        # « Termine » lit les evenements lies et propose de remplir le voyage
-                        page.click('[data-act=evpick-done]'); page.wait_for_timeout(1100)
-                        assert 'agenda' in page.inner_text('.sheet-card .pj-title').lower(), \
-                            page.inner_text('.sheet-card .pj-title')
-                        assert page.input_value('[data-imp="go.date"]') == _d(1)
-                        assert page.input_value('[data-imp="go.dep"]') == '18:00'
-                        assert page.input_value('[data-imp="go.arr"]') == '18:45', 'la fin vient de l evenement'
-                        assert page.input_value('[data-imp=dest]') == 'Quimper', 'le voyage garde son nom'
-                        assert page.input_value('[data-imp="go.to"]') == '', 'pas de gare devinee ici'
-                        assert "l'agenda" in page.inner_text('.sheet-card')
-                        page.screenshot(path=f'{OUT}/{name}-agenda-rempli.png')
-                        page.click('.sheet-card .sheet-x'); page.wait_for_timeout(700)
-                        assert page.locator('#vv-body .tev').count() == 1, 'l evenement apparait dans le voyage'
-                        tev = page.inner_text('#vv-body .tev')
-                        assert '18:00' in tev and '18:45' in tev, tev   # lu comme dans l agenda
-                        assert '12 rue des Lilas' in tev, tev
-                        assert page.locator('.im-warn').count() == 0, 'le script envoie tout : pas d avertissement'
-                        # le bouton « Remplir » rouvre la meme lecture
-                        page.click('#vv-body [data-act=tev-fill]'); page.wait_for_timeout(1000)
-                        assert page.input_value('[data-imp="go.dep"]') == '18:00'
-                        page.click('.sheet-card .sheet-x'); page.wait_for_timeout(700)
-                        qv = [r for r in state['voyages'] if r[3] == 'Quimper'][0]
-                        assert '"evs"' in qv[11], qv[11]
-                        page.screenshot(path=f'{OUT}/{name}-voyage-agenda.png')
-                        # toucher la ligne ouvre la fiche de l evenement
-                        page.click('#vv-body .tev .vc-h'); page.wait_for_timeout(500)
-                        assert page.is_visible('.sheet-card [data-evn]'), 'la fiche de l evenement'
-                        page.click('.sheet-card .sheet-x'); page.wait_for_timeout(600)
-                        page.click('#vv-body .tev .sx'); page.wait_for_timeout(1000)
-                        assert page.locator('#vv-body .tev').count() == 0, 'detache'
                         page.click('[data-act=vview-close]'); page.wait_for_timeout(400)
                         page.click('.ttile >> nth=0'); page.wait_for_timeout(500)
                     page.click('.vt-when [data-v=apres]'); page.fill('#vt-in', 'Développer les photos'); page.keyboard.press('Enter'); page.wait_for_timeout(800)
