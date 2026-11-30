@@ -1410,3 +1410,5 @@ body[data-tab="maison"] .addgrp{display:flex}
 
 /* v122 : dire quand c'est le script qui ne suit pas */
 .im-warn{margin:0 0 4px;padding:10px 12px;border-radius:14px;background:var(--peach-soft,#FFE9DD);font-size:12.5px;font-weight:700;line-height:1.45;color:#A9552B}
+.ag-old{margin:4px 0 0;padding:11px 13px;border-radius:15px;background:var(--peach-soft,#FFE9DD);font-size:12.5px;font-weight:700;line-height:1.5;color:#A9552B}
+.ag-old b{font-weight:900}
