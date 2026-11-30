@@ -1368,7 +1368,7 @@
   function impPanel(){var b=impOpen;
     if(b.err)return '<div class="panel"><div class="pj-title">Billet illisible</div><p class="im-no">'+esc(b.err)+'</p>'+
       '<div class="prow"><button class="btn valid" data-act="sheet-close">Fermer</button></div></div>';
-    return '<div class="panel"><div class="pj-title">'+'Ce que dit le billet'+'</div>'+
+    return '<div class="panel"><div class="pj-title">'+(b.src==='agenda'?'Ce que dit l\'agenda':'Ce que dit le billet')+'</div>'+
       impField('dest','Destination',b.dest)+impSeg('go','Aller',b.go)+impSeg('back','Retour',b.back)+
       '<div class="prow"><button class="lnk" data-act="sheet-close">Annuler</button>'+
       '<button class="btn valid" data-act="imp-create">'+(b.fill?'Compléter le voyage':'Créer le voyage')+'</button></div></div>'}
@@ -1453,6 +1453,22 @@
       ['arr','from','to','train'].forEach(function(f){if(!cur[f]&&lg[f]){cur[f]=lg[f];ch=true}});
       if(Object.keys(cur).length)tk[k]=cur});
     if(ch)upd('voyages',t.id,{tk:tk})}
+  /* Synchroniser à la demande : l'événement du jour du départ et celui du jour du retour,
+     en préférant ceux qui ressemblent à un trajet. Moins strict que le remplissage
+     automatique, parce qu'ici Victor voit ce qui a été lu et valide. */
+  function evOfDay(d){
+    if(!d||cal.status!=='ok')return null;
+    var L=cal.events.filter(function(x){if(!x||HID.indexOf(x.id)>=0)return false;
+      var i=evInfo(x);return i&&iso(i.d)===d});
+    if(!L.length)return null;
+    var tr=L.filter(function(x){return TRIP_RE.test(EVN[x.id]||x.summary||'')});
+    return tr[0]||L[0]}
+  function syncAg(t){if(!t)return null;
+    var ge=evOfDay(dPart(t.start)),be=evOfDay(dPart(t.end));
+    var go=ge?evLeg(ge):null,back=(be&&be!==ge)?evLeg(be):null;
+    if(!go&&!back)return null;
+    if(!go)go={date:dPart(t.start)||'',dep:hPart(t.start),arr:'',from:'',to:'',train:''};
+    return{go:go,back:back,dest:t.title||'',fill:t.id,src:'agenda'}}
   function tripGuessHtml(){
     var g=tripGuess();if(!g)return '';
     var dd=fmtDay(iso(g.start),{day:'numeric',month:'short'})+(g.end?' → '+fmtDay(iso(g.end),{day:'numeric',month:'short'}):'');
@@ -1854,7 +1870,8 @@
   /* Billets : pop-up de confirmation avant d'ouvrir un lien externe, ou pour le régler */
   function bilPanel(){var t=vOpen&&find('voyages',vOpen);if(!t)return '';var lk=safeUrl(t.link),dom=lk.replace(/^https?:\/\/(www\.)?/,'').split('/')[0];
     var form='<div class="lab">Lien vers les billets</div><input class="in" type="url" inputmode="url" maxlength="500" data-bil value="'+esc(t.link||'')+'" placeholder="https://…" aria-label="Lien vers les billets">';
-    var pdf=impBtn(t.id,'\ud83d\udcc4 Importer un billet PDF');   /* lu sur l'appareil, puis oublié */
+    var pdf=impBtn(t.id,'\ud83d\udcc4 Importer un billet PDF')+   /* lu sur l'appareil, puis oublié */
+      '<button class="bimport" data-act="ag-sync">\ud83d\uddd3\ufe0f Synchroniser avec l\'agenda</button>';
     if(lk&&!bilPop.edit)return '<div class="panel bil"><div class="pj-title">🎟️ Billets</div><div class="bil-warn">⚠️ Attention, cela va ouvrir un lien externe :<b>'+esc(dom)+'</b></div>'+pdf+
       '<div class="prow bil-row"><button class="btn ghost" data-act="bil-edit">Modifier le lien</button><a class="btn valid" href="'+esc(lk)+'" target="_blank" rel="noopener noreferrer" data-close>Valider</a></div></div>';
     return '<div class="panel bil"><div class="pj-title">🎟️ Billets</div>'+(lk?'':'<div class="bil-warn">⚠️ Attention, aucun lien programmé pour les billets.</div>')+form+pdf+
@@ -1905,6 +1922,9 @@
       var ni=addDoc('voyages',{type:'voyage',trip:'',title:ib.dest||'Voyage',emoji:'\ud83d\ude86',
         start:mk(g),end:mk(bk),done:false,tk:tk});
       impOpen=null;renderTrips();if(ni)vview(ni,true);toastMsg('Voyage créé depuis le billet')}
+    else if(a==='ag-sync'){var sy=vOpen&&find('voyages',vOpen),sb=sy&&syncAg(sy);
+      if(sb){bilPop=null;impOpen=sb;renderSheet()}
+      else toastMsg('Rien dans l\'agenda ces jours-là')}
     else if(a==='trips-past'){showPast=!showPast;renderTrips()}
     else if(a==='vview-close'){vCal=false;vCalStep=0;vview(null,true)}
     else if(a==='trip-ok'){var tt=vOpen&&find('voyages',vOpen);if(tt){

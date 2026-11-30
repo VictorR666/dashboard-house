@@ -621,6 +621,16 @@ def main():
                         assert '8537' in bdx[11], 'le numero de train vient des notes'
                         assert page.locator('#vv-body .vl-tk').count() >= 1, 'ce que disait l agenda'
                         assert not page.is_visible('[data-act=tev-add]'), 'plus de bouton de liaison'
+                        # un bouton de synchronisation, range avec les billets
+                        page.click('[data-act=bil-open]'); page.wait_for_timeout(700)
+                        page.click('[data-act=ag-sync]'); page.wait_for_timeout(1200)
+                        assert "l'agenda" in page.inner_text('.sheet-card .pj-title'), \
+                            page.inner_text('.sheet-card .pj-title')
+                        assert page.input_value('[data-imp="go.arr"]') == '11:24'
+                        assert page.input_value('[data-imp="back.dep"]') == '17:40'
+                        assert page.input_value('[data-imp=dest]') == 'Bordeaux'
+                        page.screenshot(path=f'{OUT}/{name}-agenda-sync.png')
+                        page.click('.sheet-card .sheet-x'); page.wait_for_timeout(700)
                         # les heures sont lisibles, une ligne par trajet
                         assert page.locator('#vv-body .vleg').count() == 2
                         assert 'aller' in page.inner_text('#vv-body .vleg >> nth=0').lower()
