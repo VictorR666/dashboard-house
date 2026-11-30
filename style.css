@@ -1407,3 +1407,6 @@ body[data-tab="maison"] .addgrp{display:flex}
 .agx .evx{position:absolute;top:10px;right:10px}
 .panel.bil .bimport{margin:12px 0 2px}
 .panel.bil .bimport{margin:12px 0 2px}
+
+/* v122 : dire quand c'est le script qui ne suit pas */
+.im-warn{margin:0 0 4px;padding:10px 12px;border-radius:14px;background:var(--peach-soft,#FFE9DD);font-size:12.5px;font-weight:700;line-height:1.45;color:#A9552B}

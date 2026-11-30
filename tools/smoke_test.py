@@ -697,6 +697,10 @@ def main():
                         page.screenshot(path=f'{OUT}/{name}-agenda-rempli.png')
                         page.click('.sheet-card .sheet-x'); page.wait_for_timeout(700)
                         assert page.locator('#vv-body .tev').count() == 1, 'l evenement apparait dans le voyage'
+                        tev = page.inner_text('#vv-body .tev')
+                        assert '18:00' in tev and '18:45' in tev, tev   # lu comme dans l agenda
+                        assert '12 rue des Lilas' in tev, tev
+                        assert page.locator('.im-warn').count() == 0, 'le script envoie tout : pas d avertissement'
                         # le bouton « Remplir » rouvre la meme lecture
                         page.click('#vv-body [data-act=tev-fill]'); page.wait_for_timeout(1000)
                         assert page.input_value('[data-imp="go.dep"]') == '18:00'

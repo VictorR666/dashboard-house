@@ -1370,6 +1370,7 @@
     if(b.err)return '<div class="panel"><div class="pj-title">Billet illisible</div><p class="im-no">'+esc(b.err)+'</p>'+
       '<div class="prow"><button class="btn valid" data-act="sheet-close">Fermer</button></div></div>';
     return '<div class="panel"><div class="pj-title">'+(b.src==='agenda'?'Ce que dit l\'agenda':'Ce que dit le billet')+'</div>'+
+      (b.src==='agenda'&&!calRich()?'<p class="im-warn">Le script Google n\'envoie encore que le titre et l\'heure de début : ni heure de fin, ni lieu, ni notes. Il faut le redéployer pour que la lecture soit complète.</p>':'')+
       impField('dest','Destination',b.dest)+impSeg('go','Aller',b.go)+impSeg('back','Retour',b.back)+
       '<div class="prow"><button class="lnk" data-act="sheet-close">Annuler</button>'+
       '<button class="btn valid" data-act="imp-create">'+(b.fill?'Compléter le voyage':'Créer le voyage')+'</button></div></div>'}
@@ -1674,7 +1675,10 @@
       .sort(function(a,b){var x=evInfo(a),y=evInfo(b);return(x?+x.d:0)-(y?+y.d:0)})}
   function tEvSet(t,ids){upd('voyages',t.id,{evs:ids.length?ids:null})}
   function evWhen(e){var i=evInfo(e);if(!i)return'';
-    return cap(fmtDay(iso(i.d),{weekday:'short',day:'numeric',month:'short'}))+(i.allDay?'':' \u00b7 '+hm(i.d))}
+    var d=cap(fmtDay(iso(i.d),{weekday:'short',day:'numeric',month:'short'}));
+    if(i.allDay)return d+' \u00b7 toute la journ\u00e9e';
+    var f=(e.end&&e.end.dateTime)?new Date(e.end.dateTime):null;
+    return d+' \u00b7 '+hm(i.d)+((f&&!isNaN(f.getTime())&&f>i.d)?' \u2192 '+hm(f):'')}
   function tEvRow(e){
     return '<article class="vcard tev"><div class="vc-top"><div class="vc-h" role="button" tabindex="0" data-act="ev-edit" data-id="'+esc(e.id)+'" aria-label="Détails : '+esc(EVN[e.id]||e.summary||'')+'">'+
       '<span class="em" aria-hidden="true">\ud83d\uddd3\ufe0f</span><div class="main"><span class="t">'+esc(EVN[e.id]||e.summary||'Sans titre')+'</span>'+
@@ -1687,6 +1691,8 @@
     var m=/^(.*?)\s*(?:\u2192|->|=>)\s*(.+)$/.exec(t);if(!m)return'';
     var g=m[1].replace(/\b(train|tgv|ouigo|inoui|intercit[ée]s?|ter|eurostar|thalys|vol|avion|flight|ferry|bateau|bus|navette|trajet|aller|retour)\b/ig,'').replace(/\s+/g,' ').trim();
     return g.length>1?g:''}
+  /* Le script déployé envoie-t-il autre chose que le titre et l'heure de début ? */
+  function calRich(){return cal.status==='ok'&&cal.events.some(function(e){return e&&(e.end||e.location||e.desc)})}
   function evLeg(e){var i=evInfo(e);if(!i)return null;
     var ttl=EVN[e.id]||e.summary||'';
     var txt=[ttl,e.location||'',e.desc||''].filter(Boolean).join('\n');
@@ -1694,7 +1700,8 @@
     var fin=(e.end&&e.end.dateTime)?new Date(e.end.dateTime):null;
     return{date:iso(i.d),dep:i.allDay?'':hm(i.d),
       arr:(fin&&!isNaN(fin.getTime())&&fin>i.d)?hm(fin):(g.arr||''),
-      /* on ne devine une gare que si le titre ressemble à un trajet */
+      /* On ne devine rien de plus : une gare seulement si le titre ressemble vraiment à un
+         trajet, et jamais d'heure inventée — un champ vide vaut mieux qu'un champ faux. */
       from:g.from||evOrig(ttl),to:g.to||((TRIP_RE.test(ttl)||/\u2192|->|=>/.test(ttl))?tripDest(ttl):'')||'',train:g.train||''}}
   function evFill(t){var EV=t&&tEvs(t);if(!EV||!EV.length)return null;
     var go=evLeg(EV[0]),back=EV.length>1?evLeg(EV[EV.length-1]):null;
