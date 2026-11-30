@@ -523,10 +523,7 @@ body[data-tab="voyage"] .grid>.s-voyage{display:flex;grid-column:1/-1}
 .vsec-h{display:flex;align-items:center;gap:8px;margin:10px 4px 0}
 .vsec-h h3{margin:0;font-family:var(--font-d);font-weight:600;font-size:17px}
 .vempty{margin:0;font-size:14px;font-weight:700;color:var(--ink2);padding:0 6px}
-.vfold{display:flex;align-items:center;gap:10px;width:100%;border:0;border-radius:12px;background:none;box-shadow:none;padding:0;margin:10px 4px 0;font:inherit;text-align:left;color:var(--ink);cursor:pointer}
-.vfold span{flex:1;font-family:var(--font-d);font-weight:600;font-size:17px}
-.vfold i{font-style:normal;font-size:14px;font-weight:900;color:var(--ink2)}
-.vfold b{color:var(--lav)}
+.vsec-i{margin-left:auto;font-style:normal;font-size:14px;font-weight:900;color:var(--ink2)}
 .vdel{text-align:center;margin-top:18px}.vdel .lnk{width:auto;color:#D9483D;font-size:14px}
 /* Compte à rebours en haut de la liste des voyages */
 .thero{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;border:0;border-radius:24px;padding:16px;margin-bottom:14px;font:inherit;color:var(--ink);cursor:pointer;background:linear-gradient(150deg,#FFF3EC,#FFE0CF);box-shadow:0 0 0 1.5px rgba(255,158,115,.2),0 8px 20px rgba(255,158,115,.14)}

@@ -695,15 +695,11 @@ def main():
                     r = [r for r in state['voyages'] if r[3] == 'Fado au Clube']
                     assert r and '"when": "avant"' in r[0][11].replace('":"', '": "'), r
                     page.screenshot(path=f'{OUT}/{name}-voyage-todo.png', full_page=True)
-                    # la valise s'ouvre depliee, et se replie si on le demande
+                    # la valise est toujours ouverte : un titre de section, pas un repli
                     page.wait_for_timeout(1500)
-                    assert page.is_visible('.vpack'), 'la valise est depliee par defaut'
-                    page.click('[data-act=pack-fold]'); page.wait_for_timeout(600)
-                    assert not page.is_visible('.vpack'), 'on peut la replier'
-                    assert page.evaluate("localStorage.getItem('maison-pack-open')") == '0'
-                    page.click('[data-act=pack-fold]'); page.wait_for_timeout(900)
-                    assert page.is_visible('.vpack') and page.evaluate(
-                        "localStorage.getItem('maison-pack-open')") == '1'
+                    assert page.is_visible('.vpack'), 'la valise est toujours ouverte'
+                    assert page.locator('[data-act=pack-fold]').count() == 0, 'plus de repli'
+                    assert 'nuits' in page.inner_text('#vv-body .vsec-i >> nth=0')
                     tp = [r for r in state['voyages'] if r[2] == 'Valise' and r[1] == '']
                     assert len(tp) == 5, tp
                     assert all('# ' in x[9] for x in tp), 'les listes types ont des titres de catégories'
@@ -744,13 +740,13 @@ def main():
                     assert 'Bidon' not in page.inner_text('.vpack'), 'Echap annule le renommage'
                     assert 'Grande gourde' in page.inner_text('.vpack')
                     # combien en prendre : « selon le voyage » = une par nuit
-                    assert 'nuits' in page.inner_text('[data-act=pack-fold]'), page.inner_text('[data-act=pack-fold]')
+                    assert 'nuits' in page.inner_text('#vv-body .vsec-i >> nth=0'), page.inner_text('#vv-body .vsec-i >> nth=0')
                     assert page.locator('.vpack .pk-q').count() == page.locator('.vpack .step').count()
                     page.select_option('.vpack .step >> nth=0 >> select[data-packq]', 'n')
                     page.wait_for_timeout(1200)
                     pkq = [r for r in state['voyages'] if r[1] == 'v1' and r[2] == 'Valise'][0]
                     assert pkq[9].split('\n')[0].startswith('n\u00d7 '), pkq[9][:40]
-                    nuits = re.search(r'(\d+) nuit', page.inner_text('[data-act=pack-fold]')).group(1)
+                    nuits = re.search(r'(\d+) nuit', page.inner_text('#vv-body .vsec-i >> nth=0')).group(1)
                     chip = page.inner_text('.vpack .step >> nth=0 >> .pk-q b')
                     assert chip == nuits, (chip, nuits)   # une par nuit
                     assert page.locator('.vpack .step >> nth=0 >> .pk-q.auto').count() == 1

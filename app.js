@@ -1025,8 +1025,7 @@
   var TRIPEMO=['🚆','🏖️','🏔️','🏙️','🏝️','🎿','⛺','🌍','🗺️','🏰','🌴','❄️','🎒','🚗','🍷'];
   var V_OLD=false,showPast=false,vOpen=null,tEdit=null,lastMulti=null;
   /* La valise reste dépliée : ouverte par défaut, et le choix de la replier est mémorisé */
-  var LS_PACK='maison-pack-open';
-  var vtWhen=null,vtFocus=false,vEmoOpen=false,vPackOpen=lsGet(LS_PACK)!=='0',vDelConfirm=false;
+  var vtWhen=null,vtFocus=false,vEmoOpen=false,vDelConfirm=false;
   function vType(v){var n=nrm(v);if(!n)return '';
     if(n.indexOf('traj')===0)return 'trajet';if(n.indexOf('transp')===0)return 'transport';
     if(n.indexOf('heberg')===0||n.indexOf('logement')===0||n.indexOf('hotel')===0)return 'logement';
@@ -1436,6 +1435,24 @@
       ['arr','from','to','train'].forEach(function(k){if(lg[k])o[k]=lg[k]});
       if(Object.keys(o).length)tk[n===0?'go':'back']=o});
     return Object.keys(tk).length?tk:null}
+  /* Un voyage déjà créé se complète tout seul : uniquement les champs encore vides, et
+     uniquement depuis un événement de trajet qui tombe le jour même. Aucun bouton. */
+  function autoTk(t){
+    if(!t||V_OLD||cal.status!=='ok'||!cal.events.length)return;
+    var tk=(t.tk&&typeof t.tk==='object')?JSON.parse(JSON.stringify(t.tk)):{},ch=false;
+    [['go',dPart(t.start)],['back',dPart(t.end)]].forEach(function(p){
+      var k=p[0],d=p[1];if(!d)return;
+      var cur=tk[k]||{};
+      if(cur.arr&&cur.from&&cur.to&&cur.train)return;
+      var e=cal.events.filter(function(x){
+        if(!x||HID.indexOf(x.id)>=0)return false;
+        var i=evInfo(x);
+        return i&&iso(i.d)===d&&TRIP_RE.test(EVN[x.id]||x.summary||'')})[0];
+      if(!e)return;
+      var lg=evLeg(e);if(!lg)return;
+      ['arr','from','to','train'].forEach(function(f){if(!cur[f]&&lg[f]){cur[f]=lg[f];ch=true}});
+      if(Object.keys(cur).length)tk[k]=cur});
+    if(ch)upd('voyages',t.id,{tk:tk})}
   function tripGuessHtml(){
     var g=tripGuess();if(!g)return '';
     var dd=fmtDay(iso(g.start),{day:'numeric',month:'short'})+(g.end?' → '+fmtDay(iso(g.end),{day:'numeric',month:'short'}):'');
@@ -1463,7 +1480,7 @@
     if((id||null)!==vOpen)vtWhen=null;vOpen=id||null;var el=$('vview');el.hidden=!vOpen;document.documentElement.classList.toggle('q-open',!!vOpen);
     if(vOpen)lsSet('maison-trip',vOpen);
     if(push){try{if(vOpen)history.pushState({v:1},'','#voyage');else if(history.state&&history.state.v)history.back();else history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
-    if(vOpen&&vPackOpen){seedTpls();upgradeTpls();upgradeQ()}   /* la valise s'ouvre dépliée : ses listes types doivent exister */
+    if(vOpen){seedTpls();upgradeTpls();upgradeQ();autoTk(find('voyages',vOpen))}
     if(vOpen){renderVView();el.scrollTop=0;var b=el.querySelector('.qv-back');if(b)b.focus({preventScroll:true})}
   }
   window.addEventListener('popstate',function(){if(location.hash!=='#voyage'&&vOpen)vview(null,false)});
@@ -1752,7 +1769,7 @@
     h+=vTodo(t);
     var P=packOf(t.id),pn=P?pcount(P.items):0,pd=P?P.items.filter(function(x){return !x.h&&x.done}).length:0;
     var pnu=nightsOf(t);
-    h+='<button class="vfold" data-act="pack-fold" aria-expanded="'+vPackOpen+'"><span>🧳 Valise</span><i>'+(pnu?pnu+' nuit'+(pnu>1?'s':'')+' · ':'')+(pn?pd+'/'+pn:'vide')+'</i><b>'+(vPackOpen?'▾':'▸')+'</b></button>'+(vPackOpen?vPack(t):'');
+    h+='<div class="vsec-h"><h3>🧳 Valise</h3><i class="vsec-i">'+(pnu?pnu+' nuit'+(pnu>1?'s':'')+' · ':'')+(pn?pd+'/'+pn:'vide')+'</i></div>'+vPack(t);
     h+='<div class="vdel"><button class="lnk del" data-act="trip-del">'+(vDelConfirm?'Oui, supprimer « '+esc(t.title)+' » et tout son contenu':'Supprimer ce voyage')+'</button>'+(vNew===t.id?'<button class="btn valid vi-ok" data-act="trip-ok">Valider</button>':'')+'</div>';
     return h}
   function renderVView(){if(!vOpen)return;var B=$('vv-body');if(!B)return;
@@ -1910,7 +1927,6 @@
     else if(a==='tpl-del'){it=find('voyages',id);if(it){delUndo('voyages',id,'Liste « '+it.title+' » supprimée');renderSheet()}}
     else if(a==='trip-emo-tog'){vEmoOpen=!vEmoOpen;renderVView()}
     else if(a==='trip-emo'){vEmoOpen=false;if(vOpen)upd('voyages',vOpen,{emoji:b.getAttribute('data-e')})}
-    else if(a==='pack-fold'){vPackOpen=!vPackOpen;lsSet(LS_PACK,vPackOpen?'1':'0');if(vPackOpen){seedTpls();upgradeTpls();upgradeQ()}renderVView()}
     else if(a==='trip-del'){if(!vOpen)return true;if(!vDelConfirm){vDelConfirm=true;renderVView()}else tripDelete(vOpen)}
     else if(a==='v-add'){if(V_OLD){toastMsg('Publie d\'abord la nouvelle version du script Google');return true}if(vOpen)tOpen(b.getAttribute('data-v'),null,vOpen)}
     else if(a==='v-item'){it=find('voyages',id);if(it&&(it.type==='logement'||it.type==='activite'))tOpen(it.type,id)}
