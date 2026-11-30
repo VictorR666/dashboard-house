@@ -229,6 +229,21 @@
   function fail(){$('banner').innerHTML='<div class="note">Enregistrement impossible. Recharge la page.</div>'}
   function steps(o){return (o.steps||[]).map(function(x){return {t:x.t,done:!!x.done}})}
   /* Renommer une mini-quête : on touche son texte, il devient un champ. Entrée ou un clic ailleurs enregistre, Échap annule. */
+  /* Une mini-quête trouve son événement toute seule : même texte à peu de choses près, dans
+     les jours à venir. Rien à lier, rien à délier, et la date s'en va avec l'événement. */
+  function stepWhen(txt){
+    var q=nrm(txt);if(q.length<5||cal.status!=='ok')return'';
+    var td=iso(new Date()),best=null;
+    cal.events.forEach(function(e){
+      if(!e||HID.indexOf(e.id)>=0)return;
+      var i=evInfo(e);if(!i)return;
+      var d=iso(i.d);if(d<td)return;
+      var n=nrm(EVN[e.id]||e.summary||'');if(n.length<5)return;
+      if(n.indexOf(q)<0&&q.indexOf(n)<0)return;
+      if(!best||d<best.d)best={d:d,i:i}});
+    if(!best)return'';
+    return '<span class="st-w">'+esc(cap(fmtDay(best.d,{weekday:'short',day:'numeric',month:'short'}))+
+      (best.i.allDay?'':' \u00b7 '+hm(best.i.d)))+'</span>'}
   function stepRen(b){
     var id=b.getAttribute('data-id'),i=Number(b.getAttribute('data-i')),pr=find('projects',id);
     if(!pr||!(pr.steps||[])[i])return;
@@ -780,7 +795,7 @@
       iconField(o.emoji,'data-field="pname"',o.title,'Titre de la quête','data-act="ppick" data-id="'+id+'"',QEMO,o.emoji)+
       '<section class="qp-box"><div class="lab">Mini-quêtes'+(ss.length?' · '+done+'/'+ss.length:'')+'</div>'+
         (ss.length?'<div class="bar"><i style="width:'+pc+'%"></i></div>':'')+
-        (ss.length?'<ul class="steps">'+ss.map(function(x,i){return '<li class="step'+(x.done?' done':'')+'"><button class="chk" data-act="ps" data-id="'+id+'" data-i="'+i+'" aria-label="Mini-quête : '+esc(x.t)+'">'+CHECK+'</button><button type="button" class="st-t" data-act="step-ren" data-id="'+id+'" data-i="'+i+'" title="Toucher pour renommer">'+esc(x.t)+'</button><button class="sx" data-act="sd" data-id="'+id+'" data-i="'+i+'" aria-label="Supprimer : '+esc(x.t)+'" title="Supprimer">×</button></li>'}).join('')+'</ul>':'')+
+        (ss.length?'<ul class="steps">'+ss.map(function(x,i){return '<li class="step'+(x.done?' done':'')+'"><button class="chk" data-act="ps" data-id="'+id+'" data-i="'+i+'" aria-label="Mini-quête : '+esc(x.t)+'">'+CHECK+'</button><button type="button" class="st-t" data-act="step-ren" data-id="'+id+'" data-i="'+i+'" title="Toucher pour renommer">'+esc(x.t)+'</button>'+stepWhen(x.t)+'<button class="sx" data-act="sd" data-id="'+id+'" data-i="'+i+'" aria-label="Supprimer : '+esc(x.t)+'" title="Supprimer">×</button></li>'}).join('')+'</ul>':'')+
         '<form class="stepform" data-form="step" data-id="'+id+'"><input class="in" maxlength="120" data-stepinput required placeholder="Nouvelle mini-quête" aria-label="Nouvelle mini-quête"><button class="btn" type="submit">+</button></form></section>'+
       '<section class="qp-box"><div class="qp-grid">'+
         sel('pstatus','Avancement',[['todo','À faire'],['doing','En cours'],['done','Terminé']],st)+
@@ -812,7 +827,7 @@
     return '<article class="qcard compact'+(fin?' done':'')+(o.main?' main':'')+(qIdle(o)&&!fin?' idle':'')+'">'+
       qHead(o,fin,fin||!ss.length)+
       (ss.length?'<div class="qc-prog"><div class="bar"><i style="width:'+pc+'%"></i></div>'+(done?'<span>'+done+'/'+ss.length+'</span>':'')+'</div>':'')+
-      (nx>=0?'<ul class="steps"><li class="step"><button class="chk" data-act="ps" data-id="'+id+'" data-i="'+nx+'" aria-label="Mini-quête : '+esc(ss[nx].t)+'">'+CHECK+'</button><button type="button" class="st-t" data-act="proj-open" data-id="'+id+'">'+esc(ss[nx].t)+'</button>'+(ss.length-done>1?'<span class="qc-more">+'+(ss.length-done-1)+'</span>':'')+'</li></ul>':'')+
+      (nx>=0?'<ul class="steps"><li class="step"><button class="chk" data-act="ps" data-id="'+id+'" data-i="'+nx+'" aria-label="Mini-quête : '+esc(ss[nx].t)+'">'+CHECK+'</button><button type="button" class="st-t" data-act="proj-open" data-id="'+id+'">'+esc(ss[nx].t)+'</button>'+stepWhen(ss[nx].t)+(ss.length-done>1?'<span class="qc-more">+'+(ss.length-done-1)+'</span>':'')+'</li></ul>':'')+
       '</article>';
   }
   function qCard(o){
@@ -823,7 +838,7 @@
     return '<article class="qcard'+(fin?' done':'')+(o.main?' main':'')+(qIdle(o)&&!fin?' idle':'')+'">'+
       qHead(o,fin)+
       (ss.length?'<div class="qc-prog"><div class="bar"><i style="width:'+pc+'%"></i></div><span>'+done+'/'+ss.length+'</span></div>':'')+
-      (ss.length?'<ul class="steps">'+ss.map(function(x,i){return '<li class="step'+(x.done?' done':'')+'"><button class="chk" data-act="ps" data-id="'+id+'" data-i="'+i+'" aria-label="Mini-quête : '+esc(x.t)+'">'+CHECK+'</button><button type="button" class="st-t" data-act="step-ren" data-id="'+id+'" data-i="'+i+'" title="Toucher pour renommer">'+esc(x.t)+'</button><button class="sx" data-act="sd" data-id="'+id+'" data-i="'+i+'" aria-label="Supprimer : '+esc(x.t)+'" title="Supprimer">×</button></li>'}).join('')+'</ul>':'')+
+      (ss.length?'<ul class="steps">'+ss.map(function(x,i){return '<li class="step'+(x.done?' done':'')+'"><button class="chk" data-act="ps" data-id="'+id+'" data-i="'+i+'" aria-label="Mini-quête : '+esc(x.t)+'">'+CHECK+'</button><button type="button" class="st-t" data-act="step-ren" data-id="'+id+'" data-i="'+i+'" title="Toucher pour renommer">'+esc(x.t)+'</button>'+stepWhen(x.t)+'<button class="sx" data-act="sd" data-id="'+id+'" data-i="'+i+'" aria-label="Supprimer : '+esc(x.t)+'" title="Supprimer">×</button></li>'}).join('')+'</ul>':'')+
       '<form class="stepform" data-form="step" data-id="'+id+'"><input class="in" maxlength="120" data-stepinput required placeholder="Nouvelle mini-quête" aria-label="Nouvelle mini-quête pour '+esc(o.title)+'"><button class="btn" type="submit">+</button></form>'+
       (note?'<p class="qc-note">'+esc(note)+'</p>':'')+
       (us.length?'<div class="nlinks">'+us.map(function(u){return '<a class="btn ghost" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">↗ '+esc(u.replace(/^https?:\/\/(www\.)?/,'').split('/')[0])+'</a>'}).join('')+'</div>':'')+
@@ -2088,7 +2103,25 @@
     var b=$('banner');if(!b)return;
     if(fromCache){var d=new Date(fromCache);b.innerHTML='<div class="note">Dernières données · '+esc(d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}))+'</div>'}
   }
-  function render(){var ae0=document.activeElement;if(ae0&&ae0.hasAttribute&&ae0.hasAttribute('data-stepedit'))return;renderCare();renderTodoAll();renderHub();renderQTab();renderAgenda();renderTodo();renderMain();renderShop();renderCourses();renderTrips();renderTripNext();renderVView();renderSheet(true);cacheSave()}
+  /* Geste « retour » du téléphone : il ferme ce qui est ouvert au lieu de quitter l'app.
+     Une seule entrée d'historique sert de garde, reposée tant qu'une couche reste ouverte. */
+  var navGuard=false,navSelf=false;
+  function navOpenNow(){var sh=$('sheet');
+    return !!((sh&&!sh.hidden)||vOpen||TAB==='agenda')}
+  function navClose(){var sh=$('sheet');
+    if(sh&&!sh.hidden){var b=sh.querySelector('[data-act="sheet-close"]');if(b){b.click();return true}}
+    if(vOpen){var v=document.querySelector('[data-act="vview-close"]');if(v){v.click();return true}}
+    if(TAB==='agenda'){setTab('home');return true}
+    return false}
+  function navSync(){var open=navOpenNow();
+    if(open&&!navGuard){navGuard=true;try{history.pushState({maison:1},'')}catch(e){navGuard=false}}
+    else if(!open&&navGuard){navGuard=false;navSelf=true;try{history.back()}catch(e){navSelf=false}}}
+  window.addEventListener('popstate',function(){
+    if(navSelf){navSelf=false;return}
+    if(!navGuard)return;               /* ce n'est pas notre entrée : on laisse quitter */
+    navGuard=false;
+    if(navClose())setTimeout(navSync,0)});
+  function render(){var ae0=document.activeElement;if(ae0&&ae0.hasAttribute&&ae0.hasAttribute('data-stepedit'))return;renderCare();renderTodoAll();renderHub();renderQTab();renderAgenda();renderTodo();renderMain();renderShop();renderCourses();renderTrips();renderTripNext();renderVView();renderSheet(true);cacheSave();navSync()}
 
   function clock(){var n=new Date();$('hello').textContent=n.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});$('today').textContent=n.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}
   clock();setInterval(clock,15000);
@@ -2098,6 +2131,7 @@
     var ca=e.target.closest&&e.target.closest('a[data-close]');if(ca){setTimeout(function(){bilPop=null;renderSheet()},0);return}
     if(e.target.closest&&(e.target.closest('select.pr')||e.target.closest('a[href]')))return;
     var b=e.target.closest('[data-act]'),pm=$('prm');
+    if(b)setTimeout(navSync,0);        /* le geste « retour » doit savoir ce qui est ouvert */
     if(pm&&!(b&&b.getAttribute('data-act')==='prio-menu'&&pm.getAttribute('data-for')===b.getAttribute('data-id')))pm.remove();else if(pm){pm.remove();return}
     if(!b)return;
     var a=b.getAttribute('data-act'),id=b.getAttribute('data-id'),it;

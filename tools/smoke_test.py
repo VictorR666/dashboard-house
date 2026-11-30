@@ -69,6 +69,9 @@ def handle(route):
                          'start': {'dateTime': (datetime.date.today() + datetime.timedelta(days=26)).strftime('%Y-%m-%dT09:12:00')},
                          'end': {'dateTime': (datetime.date.today() + datetime.timedelta(days=26)).strftime('%Y-%m-%dT11:24:00')},
                          'desc': 'TGV INOUI 8537 — voiture 12 — place 45'},
+                        {'id': 'e4', 'summary': 'Changer joint',
+                         'start': {'dateTime': (datetime.date.today() + datetime.timedelta(days=5)).strftime('%Y-%m-%dT10:30:00')},
+                         'end': {'dateTime': (datetime.date.today() + datetime.timedelta(days=5)).strftime('%Y-%m-%dT11:00:00')}},
                         {'id': 'e3', 'summary': 'Train Bordeaux → Paris',
                          'start': {'dateTime': (datetime.date.today() + datetime.timedelta(days=29)).strftime('%Y-%m-%dT17:40:00')},
                          'end': {'dateTime': (datetime.date.today() + datetime.timedelta(days=29)).strftime('%Y-%m-%dT19:52:00')}}]}
@@ -406,6 +409,16 @@ def main():
                     page.click('.sheet-x'); page.wait_for_timeout(200)
                 page.click('.h2btn'); page.wait_for_timeout(400)
                 if name == 'mobile':
+                    # le geste « retour » ferme ce qui est ouvert au lieu de quitter l'app
+                    page.click('#qt-list [data-act=proj-open] >> nth=0'); page.wait_for_timeout(700)
+                    assert page.is_visible('.sheet-card'), 'la page de la quete est ouverte'
+                    page.go_back(); page.wait_for_timeout(700)
+                    assert not page.is_visible('.sheet-card'), 'retour ferme la page de la quete'
+                    assert page.is_visible('#qt-list'), 'et reste dans l app'
+                    # une mini-quete porte la date de son evenement d'agenda, sans rien lier
+                    assert page.locator('#qt-list .qcard >> nth=0 >> .st-w').count() >= 1, \
+                        page.inner_text('#qt-list .qcard >> nth=0')
+                    assert '10:30' in page.inner_text('#qt-list .qcard >> nth=0 >> .st-w >> nth=0')
                     before = state['projects'][0][4]
                     page.click('#qt-list .qcard >> nth=0 >> .chk >> nth=1'); page.wait_for_timeout(700)
                     assert state['projects'][0][4] != before, 'étape non cochée'
