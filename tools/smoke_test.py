@@ -36,6 +36,28 @@ state = {
 # Voyages d'exemple, datés par rapport à aujourd'hui (un voyage dans 3 jours, un voyage passé)
 _d = lambda n: (datetime.date.today() + datetime.timedelta(days=n)).isoformat()
 # Une date ecrite comme sur un billet francais : 25/11/2026
+def _hgo(page, jour):
+    """Amene le calendrier d'historique sur le mois d'un jour donne.
+
+    Il s'ouvre sur le mois de la derniere date faite, pas forcement celui qu'on
+    vise : on navigue dans la bonne direction, sinon le test casse des que la
+    date du jour change de mois.
+    """
+    for _ in range(24):
+        if page.locator(f'.hcal [data-date="{jour}"]').count(): return
+        vu = page.locator('.hcal [data-date]').first.get_attribute('data-date')[:7]
+        sens = 'hist-next' if vu < jour[:7] else 'hist-prev'
+        bouton = page.locator(f'.hcal [data-act={sens}]')
+        assert not bouton.is_disabled(), f'{jour} hors du calendrier (affiche {vu})'
+        bouton.click(); page.wait_for_timeout(250)
+    raise AssertionError(f'mois de {jour} introuvable dans le calendrier d historique')
+
+
+def _hpick(page, jour):
+    """Clique un jour dans l'historique d'une routine."""
+    _hgo(page, jour); page.click(f'.hcal [data-date="{jour}"]')
+
+
 _noacc = lambda t: unicodedata.normalize('NFD', t).encode('ascii', 'ignore').decode()
 _fr_date = lambda iso: '%s/%s/%s' % (iso[8:10], iso[5:7], iso[0:4])
 state['voyages'] = [
@@ -286,11 +308,12 @@ def main():
                     page.click('#l-Kimchi .row .t'); page.wait_for_timeout(300)
                     page.click('.sheet-card [data-act=hist-open]'); page.wait_for_timeout(400)
                     assert page.is_visible('.hpage') and 'Historique' in page.inner_text('.hpage .qp-tt')
+                    _hgo(page, _d(-3))
                     marked = page.locator('.hcal .cd.sel').count()
-                    page.click(f'.hcal [data-date="{_d(-3)}"]'); page.wait_for_timeout(800)
+                    _hpick(page, _d(-3)); page.wait_for_timeout(800)
                     assert _d(-3) in state['routines'][0][7], 'jour ajouté à l\'historique'
                     assert page.locator('.hcal .cd.sel').count() == marked + 1
-                    page.click(f'.hcal [data-date="{_d(-3)}"]'); page.wait_for_timeout(800)
+                    _hpick(page, _d(-3)); page.wait_for_timeout(800)
                     assert _d(-3) not in state['routines'][0][7], 'jour retiré de l\'historique'
                     page.click('.hpage [data-act=hist-close]'); page.wait_for_timeout(400)
                     assert page.is_visible('.sheet-card .panel') and not page.is_visible('.hpage'), 'retour sur la fiche'
@@ -422,6 +445,21 @@ def main():
                     before = state['projects'][0][4]
                     page.click('#qt-list .qcard >> nth=0 >> .chk >> nth=1'); page.wait_for_timeout(700)
                     assert state['projects'][0][4] != before, 'étape non cochée'
+                    # une quete principale dont toutes les etapes sont faites libere sa place
+                    page.click('.tabbar [data-tab=home]'); page.wait_for_timeout(700)
+                    assert 'Réparer robinet' not in page.inner_text('#l-main'), \
+                        'terminee, elle quitte les quetes principales de l accueil'
+                    assert page.locator('#l-main .tq-none').count() == 1, 'la place est liberee'
+                    # « precedent » depuis un onglet revient a l accueil, sans quitter l app
+                    page.evaluate("(()=>{const b=document.createElement('button');b.dataset.act='tab';"
+                                  "b.dataset.tab='courses';document.body.appendChild(b);b.click();b.remove()})()")
+                    page.wait_for_timeout(700)
+                    assert page.evaluate("document.body.dataset.tab") == 'courses'
+                    page.go_back(); page.wait_for_timeout(800)
+                    assert page.evaluate("document.body.dataset.tab") == 'home', 'retour = accueil'
+                    page.evaluate("(()=>{const b=document.createElement('button');b.dataset.act='tab';"
+                                  "b.dataset.tab='quetes';document.body.appendChild(b);b.click();b.remove()})()")
+                    page.wait_for_timeout(700)
                     page.click('[data-act=undo-upd]'); page.wait_for_timeout(700)
                     assert state['projects'][0][4] == before, 'annulation ratée'
                     # renommer une mini-quête en touchant son texte (Échap annule, Entrée enregistre)

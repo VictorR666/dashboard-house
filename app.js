@@ -512,7 +512,12 @@
   function qPaused(o){return !!o.paused}
   /* mise de côté : en pause, ou dont la date de début n'est pas encore arrivée */
   function qIdle(o){return qPaused(o)||!qStarted(o)}
-  function mains3(){return S.projects.filter(function(p){return p.main&&p.status!=='done'&&!qPaused(p)&&qStarted(p)&&!qExpired(p)}).slice(0,3)}
+  /* Terminée : marquée comme telle, périmée, ou toutes ses mini-quêtes cochées.
+     Une seule définition — l'épinglage s'appuyait sur une autre, d'où des places
+     de quête principale occupées par des quêtes finies (corrigé le 05/12). */
+  function qFin(o){var ss=o&&o.steps||[];
+    return !!(o&&(o.status==='done'||qExpired(o)||(ss.length&&ss.every(function(x){return x.done}))))}
+  function mains3(){return S.projects.filter(function(p){return p.main&&!qFin(p)&&!qIdle(p)}).slice(0,3)}
   function dueList(){var R={r:0,o:1};return S.routines.map(function(r){return {r:r,st:careState(r)}}).filter(isDue).sort(function(a,b){return R[a.st.c]-R[b.st.c]})}
   /* Kimchi réagit au moment, à la météo et au voyage — pas aux choses à faire (elles sont juste en dessous) */
   /* Vue simple : une carte « Aujourd'hui » (prochainement, à faire, quête principale, vacances) + 6 raccourcis */
@@ -757,9 +762,8 @@
       if((a.status==='done')!==(b.status==='done'))return a.status==='done'?1:-1;
       var p=(PW[b.prio]||2)-(PW[a.prio]||2);if(p)return p;
       return (a.createdAt||0)-(b.createdAt||0)});
-    var isFin=function(o){var ss=o.steps||[];return o.status==='done'||qExpired(o)||(ss.length&&ss.every(function(x){return x.done}))};
     var rowH=function(o){
-      var st=o.steps||[],nx=st.filter(function(x){return !x.done})[0],fin=o.status==='done'||(st.length&&!nx);
+      var st=o.steps||[],nx=st.filter(function(x){return !x.done})[0],fin=qFin(o);
       var dots=st.length?'<span class="dots" aria-label="'+st.filter(function(x){return x.done}).length+' sur '+st.length+'">'+st.map(function(x){return '<i'+(x.done?' class="on"':'')+'></i>'}).join('')+'</span>':'';
       var sub=fin?'✨ Terminé':nx?'<span class="nx">→ '+esc(nx.t)+'</span>':'Pas encore d\'étape';
       var p=PRIO[o.prio]?o.prio:'med';
@@ -768,7 +772,7 @@
         '<div class="main"><span class="t">'+esc(o.title)+'</span><span class="sub">'+sub+'</span></div>'+
         prioBtn(o)+'</div>';
     };
-    var act=list.filter(function(o){return !isFin(o)}),fin=list.filter(isFin);
+    var act=list.filter(function(o){return !qFin(o)}),fin=list.filter(qFin);
     $('l-todo').innerHTML=(act.length?act.map(rowH).join(''):(fin.length?'<p class="empty">Tout est terminé ✨</p>':empty('projects','Une idée ? Ajoute-la ci-dessus.')))+
       (fin.length?'<button type="button" class="lnk donetog" data-act="done-tog" aria-expanded="'+showDone+'">'+(showDone?'▾':'▸')+' Terminées ('+fin.length+')</button>'+(showDone?fin.map(rowH).join(''):''):'');
     fitTodo();
@@ -822,7 +826,7 @@
   }
   function qMini(o){
     var ss=o.steps||[],done=ss.filter(function(x){return x.done}).length,pc=ss.length?Math.round(done/ss.length*100):0,id=esc(o.id);
-    var fin=o.status==='done'||(ss.length&&done===ss.length)||qExpired(o),nx=-1;
+    var fin=qFin(o),nx=-1;
     for(var i=0;i<ss.length;i++)if(!ss[i].done){nx=i;break}
     return '<article class="qcard compact'+(fin?' done':'')+(o.main?' main':'')+(qIdle(o)&&!fin?' idle':'')+'">'+
       qHead(o,fin,fin||!ss.length)+
@@ -858,11 +862,10 @@
   function renderQTab(){var L=$('qt-list');if(!L||TAB!=='quetes')return;
     var ae=document.activeElement;if(ae&&$('qtab').contains(ae)&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA')&&ae.value)return;
     if(ae&&ae.matches&&ae.matches('#qtab select.pr'))return;
-    var isFin=function(o){var ss=o.steps||[];return o.status==='done'||qExpired(o)||(ss.length&&ss.every(function(x){return x.done}))};
     var srt=function(a,b){var sa=a.status==='doing'?0:1,sb=b.status==='doing'?0:1;if(sa!==sb)return sa-sb;var q=(PW[b.prio]||2)-(PW[a.prio]||2);if(q)return q;return (a.createdAt||0)-(b.createdAt||0)};
-    var MQ=S.projects.filter(function(o){return o.main&&!isFin(o)&&!qIdle(o)}).slice(0,3);
+    var MQ=S.projects.filter(function(o){return o.main&&!qFin(o)&&!qIdle(o)}).slice(0,3);
     var inCat=function(o){return qtCat==='all'||qCat(o)===qtCat};
-    var all=S.projects.filter(function(o){return !isFin(o)&&MQ.indexOf(o)<0}),act=all.filter(inCat).sort(srt).sort(function(a,b){return (qIdle(a)?1:0)-(qIdle(b)?1:0)}),fin=S.projects.filter(isFin).filter(inCat).sort(srt);
+    var all=S.projects.filter(function(o){return !qFin(o)&&MQ.indexOf(o)<0}),act=all.filter(inCat).sort(srt).sort(function(a,b){return (qIdle(a)?1:0)-(qIdle(b)?1:0)}),fin=S.projects.filter(qFin).filter(inCat).sort(srt);
     var chips='<div class="qfil" role="tablist" aria-label="Filtrer les quêtes">'+[['all','🗂️','Toutes']].concat(QCATS).map(function(c){return '<button type="button" role="tab" class="qf'+(qtCat===c[0]?' on':'')+'" aria-selected="'+(qtCat===c[0])+'" data-act="qt-cat" data-v="'+c[0]+'">'+(c[1]?'<span aria-hidden="true">'+c[1]+'</span>':'')+c[2]+'</button>'}).join('')+'</div>';
     var cl=QCATL[qtCat],emptyTxt=qtCat==='all'?'Aucune autre quête. Une idée ? Ajoute-la avec « + Nouvelle ».':'Rien dans '+cl[1]+' '+cl[2]+' pour l\'instant.';
     var hero=MQ.length?'<div class="qhero"><div class="qhero-h"><span>📌 Quête'+(MQ.length>1?'s':'')+' principale'+(MQ.length>1?'s':'')+'</span><img src="assets/kimchi-anim.svg" alt=""></div>'+MQ.map(function(o){return qCard(o)}).join('')+'</div>'
@@ -2068,12 +2071,12 @@
     var el=$('l-main');if(!el)return;
     var ae=document.activeElement;if(ae&&el.contains(ae)&&ae.tagName==='INPUT'&&ae.value)return;
     var MQ=mains3(),h='';
-    MQ.forEach(function(m){var ss=m.steps||[],nx=-1,id=esc(m.id),nm=esc((m.emoji?m.emoji+' ':'')+m.title);ss.some(function(x,i){if(!x.done){nx=i;return true}});var dn=ss.filter(function(x){return x.done}).length;
+    MQ.forEach(function(m){var ss=m.steps||[],id=esc(m.id),nm=esc((m.emoji?m.emoji+' ':'')+m.title);var dn=ss.filter(function(x){return x.done}).length;
       /* Toutes les étapes de la quête principale : le rond coche, le texte ouvre la quête */
       var steps=ss.map(function(x,i){return '<li class="tq-step'+(x.done?' done':'')+'"><button class="chk" data-act="ps" data-id="'+id+'" data-i="'+i+'" aria-label="'+(x.done?'Décocher : ':'Terminer : ')+esc(x.t)+'">'+CHECK+'</button><button class="tq-st" data-act="proj-open" data-id="'+id+'">'+esc(x.t)+'</button></li>'}).join('');
       h+='<div class="tq"><div class="tq-k">📌 Quête principale'+(ss.length?' · '+dn+'/'+ss.length:'')+'</div><button class="tq-t" data-act="proj-open" data-id="'+id+'"><b>'+nm+'</b></button>'+
         (ss.length?'<div class="bar tq-bar"><i style="width:'+Math.round(dn/ss.length*100)+'%"></i></div><ul class="tq-steps">'+steps+'</ul>':'<button class="tq-st tq-add" data-act="proj-open" data-id="'+id+'">+ Ajoute une première étape</button>')+
-        (ss.length&&nx<0?'<div class="tq-row"><span class="tq-win">Quête accomplie 🎉</span><button class="btn tq-next" data-act="main-finish" data-id="'+id+'">Choisir la suivante</button></div>':'')+'</div>'});
+'</div>'});
     if(!MQ.length)h+='<button class="tq tq-none" data-act="qview-open"><span class="tq-k">📌 Pas de quête principale</span><span class="tq-t"><span>Ouvre les quêtes et épingles-en une</span></span></button>';
     var R={r:0,o:1},due=S.routines.map(function(r){return {r:r,st:careState(r)}}).filter(isDue).sort(function(a,b){return R[a.st.c]-R[b.st.c]});
     h+='<div class="tsec">À faire'+(due.length?' <i>'+due.length+'</i>':'')+'</div>'+(due.length?due.map(function(x){var r=x.r;return '<div class="tarow '+x.st.c+'">'+careChk(r)+'<div class="main" role="button" tabindex="0" data-act="care-open" data-id="'+esc(r.id)+'"><span class="t">'+(r.emoji?esc(r.emoji)+' ':'')+esc(r.title)+'</span><span class="sub">'+esc((r.group||'Maison')+(x.st.txt?' · '+x.st.txt:''))+'</span></div></div>'}).join(''):'<p class="tempty">'+(loaded.routines?'Tout est à jour ✨':'Chargement…')+'</p>');
@@ -2103,23 +2106,34 @@
     var b=$('banner');if(!b)return;
     if(fromCache){var d=new Date(fromCache);b.innerHTML='<div class="note">Dernières données · '+esc(d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}))+'</div>'}
   }
-  /* Geste « retour » du téléphone : il ferme ce qui est ouvert au lieu de quitter l'app.
-     Une seule entrée d'historique sert de garde, reposée tant qu'une couche reste ouverte. */
-  var navGuard=false,navSelf=false;
-  function navOpenNow(){var sh=$('sheet');
-    return !!((sh&&!sh.hidden)||vOpen||TAB==='agenda')}
+  /* Bouton/geste « précédent » : il remonte d'une couche au lieu de quitter l'app.
+     Les couches, de la plus extérieure à la plus profonde : un onglet autre que l'accueil,
+     la page d'un voyage, une feuille (fiche, page d'une quête…). Une entrée d'historique
+     par couche ouverte ; quand il n'en reste plus, le geste quitte l'app comme d'habitude. */
+  /* Geste « retour » / bouton Précédent : il doit refermer la dernière couche
+     ouverte, jamais quitter l'app d'un coup. La liste de courses (#courses) et la
+     page d'un voyage (#voyage) posent déjà leur propre entrée d'historique ; ici on
+     couvre le reste, la fiche ouverte et l'onglet, avec une entrée « #app » reposée
+     tant qu'il reste quelque chose à refermer. */
+  var navOn=false;
+  function navDepth(){var sh=$('sheet'),n=0;
+    if(TAB!=='home')n++;
+    if(sh&&!sh.hidden)n++;
+    return n}
   function navClose(){var sh=$('sheet');
     if(sh&&!sh.hidden){var b=sh.querySelector('[data-act="sheet-close"]');if(b){b.click();return true}}
-    if(vOpen){var v=document.querySelector('[data-act="vview-close"]');if(v){v.click();return true}}
-    if(TAB==='agenda'){setTab('home');return true}
+    if(TAB!=='home'){setTab('home');return true}
     return false}
-  function navSync(){var open=navOpenNow();
-    if(open&&!navGuard){navGuard=true;try{history.pushState({maison:1},'')}catch(e){navGuard=false}}
-    else if(!open&&navGuard){navGuard=false;navSelf=true;try{history.back()}catch(e){navSelf=false}}}
+  function navSync(){var d=navDepth();
+    if(d>0&&!navOn){navOn=true;try{history.pushState({m:1},'','#app')}catch(e){navOn=false}}
+    else if(d===0&&navOn){navOn=false;
+      /* on ne recule que sur notre propre entrée : sortir de l'app par accident
+         serait pire que le défaut qu'on corrige */
+      if(history.state&&history.state.m)try{history.back()}catch(e){}}}
   window.addEventListener('popstate',function(){
-    if(navSelf){navSelf=false;return}
-    if(!navGuard)return;               /* ce n'est pas notre entrée : on laisse quitter */
-    navGuard=false;
+    if(!navOn)return;                  /* plus rien à nous : on laisse quitter */
+    if(location.hash==='#app')return;  /* une couche posée au-dessus s'est refermée */
+    navOn=false;
     if(navClose())setTimeout(navSync,0)});
   function render(){var ae0=document.activeElement;if(ae0&&ae0.hasAttribute&&ae0.hasAttribute('data-stepedit'))return;renderCare();renderTodoAll();renderHub();renderQTab();renderAgenda();renderTodo();renderMain();renderShop();renderCourses();renderTrips();renderTripNext();renderVView();renderSheet(true);cacheSave();navSync()}
 
@@ -2168,10 +2182,9 @@
     else if(a==='ps'){it=find('projects',id);if(it){var st=steps(it);var i=Number(b.getAttribute('data-i'));if(st[i]){st[i].done=!st[i].done;updUndo('projects',id,{steps:st},st[i].done?'Mini-quête validée ✓':'Mini-quête décochée')}}}
     else if(a==='proj-open'){iconOpen=false;projId=id;openId=null;confirmDel=null;qCal=null;renderSheet()}
     else if(a==='pmain'){it=find('projects',id);if(it){if(it.main)upd('projects',id,{main:false});
-      else if(S.projects.filter(function(q){return q.main&&q.status!=='done'&&!qIdle(q)}).length>=3){toastMsg('Déjà 3 quêtes principales 📌 — retire-en une pour en épingler une autre');return}
+      else if(S.projects.filter(function(q){return q.main&&!qFin(q)&&!qIdle(q)}).length>=3){toastMsg('Déjà 3 quêtes principales 📌 — retire-en une pour en épingler une autre');return}
       else upd('projects',id,{main:true});renderSheet()}}
     else if(a==='ppause'){it=find('projects',id);if(it){upd('projects',id,{paused:it.paused?null:true});renderSheet()}}
-    else if(a==='main-finish'){updUndo('projects',id,{main:false,status:'done'},'Quête accomplie 🎉')}
     else if(a==='ppick'){iconOpen=false;upd('projects',id,{emoji:b.getAttribute('data-e'),autoIcon:false});renderSheet()}
     else if(a==='icon-toggle'){iconOpen=!iconOpen;renderSheet()}
     else if(a==='pdel'){projId=null;confirmDel=null;renderSheet();delUndo('projects',id,'Quête supprimée')}
@@ -2415,6 +2428,7 @@
 
   setTab(TAB);setView(VIEW);
   render();renderCal();
+  if(location.hash==='#app'){try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
   if(location.hash==='#quetes'){try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}setTab('quetes')}
   if(location.hash==='#courses')cview(true,false);
   if(location.hash==='#voyage'){var lv=lsGet('maison-trip');if(lv){setTab('voyage');vview(lv,false)}else{try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}}
