@@ -655,7 +655,7 @@
       h+='<button class="agc-c'+(off?' off':'')+(ds===td?' td':'')+(ds===sel?' sel':'')+'" data-act="ag-day" data-v="'+ds+'"'+
         (L.length?' aria-label="'+esc(fmtDay(ds,{weekday:'long',day:'numeric',month:'long'}))+' : '+L.length+'"':'')+'>'+
         '<i>'+d.getDate()+'</i><u>'+L.slice(0,3).map(function(x){return '<s class="'+(x.type==='trip'?'tr':'ev')+'"></s>'}).join('')+'</u></button>'}
-    return '<div class="agcal">'+h+'</div>'+
+    return '<div class="agcal">'+h+'</div></div>'+   /* ferme .agc-g puis .agcal */
       '<div class="agc-sw"><button class="'+(agView==='mois'?'on':'')+'" data-act="ag-view" data-v="mois">Vue mois</button>'+
       '<button class="'+(agView==='semaine'?'on':'')+'" data-act="ag-view" data-v="semaine">Vue semaine</button></div>'}
   function agCard(x){
@@ -678,9 +678,10 @@
     if(cal.status!=='ok'&&cal.status!=='loading')body='<p class="empty">L\'agenda ne répond pas pour le moment.</p>'+body;
     var nHid=cal.status==='ok'?cal.events.filter(function(e){return e&&HID.indexOf(e.id)>=0}).length:0;
     el.innerHTML=agGrid(items)+body+
-      (nHid?'<button class="lnk ag-hid" data-act="ag-hid">'+nHid+' événement'+(nHid>1?'s':'')+' masqué'+(nHid>1?'s':'')+' · tout réafficher</button>':'')+
       ((cal.status==='ok'&&cal.events.length&&!calRich())?'<p class="ag-old">⚠️ Script à redéployer : l\'agenda n\'envoie que le titre et l\'heure de début. Dans Apps Script, <b>Gérer les déploiements → crayon → Nouvelle version</b> (et non « Nouveau déploiement », qui crée une autre adresse).</p>':'')+
-      '<a class="ag-gc" href="https://calendar.google.com/calendar/u/0/r/week" target="_blank" rel="noopener noreferrer">Ouvrir Google Agenda ↗</a>'}
+      '<div class="ag-foot">'+
+        (nHid?'<button class="lnk ag-hid" data-act="ag-hid">'+nHid+' masqué'+(nHid>1?'s':'')+' · réafficher</button>':'')+
+        '<a class="ag-gc" href="https://calendar.google.com/calendar/u/0/r/week" target="_blank" rel="noopener noreferrer">Google Agenda <span aria-hidden="true">↗</span></a></div>'}
   /* Petite fête quand on coche la dernière chose du jour */
   function celebrate(){[].forEach.call(document.querySelectorAll('.k2,.sc-k'),function(k){k.classList.remove('jump');void k.offsetWidth;k.classList.add('jump')});
     if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;

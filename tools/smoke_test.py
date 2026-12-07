@@ -229,6 +229,11 @@ def main():
                     # calendrier du mois en haut, jour choisi en dessous
                     assert page.locator('#agtab .agcal .agc-c').count() == 42, 'six semaines'
                     assert page.locator('#agtab .agc-c.td').count() == 1, 'aujourd hui est marque'
+                    # la carte du calendrier se referme : le reste de la page n'est pas dedans
+                    assert page.locator('#agtab .agcal .agc-day').count() == 0, \
+                        'le jour choisi ne doit pas etre enferme dans la carte du calendrier'
+                    assert page.locator('#agtab > .ag-foot .ag-gc').count() == 1, \
+                        'le lien Google Agenda est dans le pied de page'
                     assert page.locator(f'#agtab .agc-c[data-v=\"{_d(1)}\"] s').count() >= 1, 'un point le jour de l evenement'
                     page.click(f'#agtab .agc-c[data-v=\"{_d(1)}\"]'); page.wait_for_timeout(600)
                     assert page.locator('#agtab .agc-c.sel').count() == 1

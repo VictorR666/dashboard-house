@@ -1014,8 +1014,10 @@ body[data-tab="home"][data-view="detail"] .viewbot-d{display:block}
 body[data-tab="agenda"] .grid{display:none!important}
 body[data-tab="agenda"] .agtab{display:flex;flex-direction:column;gap:14px;max-width:760px;width:100%;margin:0 auto;padding-bottom:100px}
 .ag-list{display:flex;flex-direction:column;gap:16px}
-.ag-hid{align-self:center;font-size:12px}
-.ag-gc{align-self:center;font-size:12px;font-weight:800;color:var(--ink2);text-decoration:none}
+/* v130 : le pied de l'agenda, une seule rangée séparée du reste */
+.ag-foot{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding-top:12px;border-top:1.5px solid rgba(141,123,240,.16)}
+.ag-hid{font-size:12px;flex:1 1 auto;min-width:0}
+.ag-gc{margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:5px;padding:7px 13px;border-radius:999px;background:var(--lav-soft);font-size:12px;font-weight:800;color:var(--lav);text-decoration:none}
 /* v63 : sur téléphone, même espace sous le contenu sur toutes les pages (comme l'accueil) */
 @media (max-width:899px),(orientation:portrait){
   body,body[data-tab]{padding-bottom:0!important}
@@ -1355,7 +1357,7 @@ body[data-tab="maison"] .addgrp{display:flex}
 /* v118 : billet et agenda repliés dans le voyage */
 
 /* v119 : agenda — calendrier du mois en haut, jour choisi en dessous */
-.agcal{margin:0 0 10px;padding:12px 10px 8px;border-radius:22px;background:#fff;box-shadow:0 6px 20px rgba(91,72,180,.07)}
+.agcal{margin:0;padding:12px 10px 8px;border-radius:22px;background:#fff;box-shadow:0 6px 20px rgba(91,72,180,.07)}
 .agc-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;padding:0 4px}
 .agc-h b{font-size:16px;font-weight:900}
 .agc-nav{width:34px;height:34px;flex:none;border:0;border-radius:50%;background:var(--n-bg);font-size:19px;font-weight:900;line-height:1;color:var(--ink2);cursor:pointer}
@@ -1372,10 +1374,10 @@ body[data-tab="maison"] .addgrp{display:flex}
 .agc-c s.tr{background:var(--peach,#FF9E73)}
 .agc-c.sel s{background:var(--lav)}
 .agc-c.off s{opacity:.4}
-.agc-sw{display:flex;gap:6px;justify-content:center;margin:8px 0 0}
+.agc-sw{display:flex;gap:6px;justify-content:center;margin:0}
 .agc-sw button{padding:6px 14px;border:0;border-radius:999px;background:var(--n-bg);font:inherit;font-size:12.5px;font-weight:800;color:var(--ink2);cursor:pointer}
 .agc-sw button.on{background:var(--lav);color:#fff}
-.agc-day{margin-top:14px}
+.agc-day{margin-top:0}
 .agc-day h3{margin:0 0 8px;padding:0 4px;font-size:15px;font-weight:900;color:var(--lav)}
 .agc-day.next h3{color:var(--ink2);font-size:12px;text-transform:uppercase;letter-spacing:.07em;margin-top:18px}
 .agx{position:relative;display:flex;align-items:flex-start;gap:11px;width:100%;margin-bottom:8px;padding:13px 40px 13px 14px;border:0;border-radius:18px;background:#fff;box-shadow:0 4px 14px rgba(91,72,180,.07),inset 0 0 0 1.5px rgba(141,123,240,.12);font:inherit;text-align:left;cursor:pointer}
