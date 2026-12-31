@@ -1402,3 +1402,24 @@ body[data-tab="maison"] .addgrp{display:flex}
 /* v128 : une mini-quête affiche la date de son événement d'agenda */
 .step .st-w{flex:none;margin-left:auto;padding-left:8px;font-size:11.5px;font-weight:800;color:var(--lav);white-space:nowrap}
 .step.done .st-w{opacity:.45}
+
+/* v131 : Courses sur ordinateur, plus grand — surtout la wishlist, sur deux colonnes */
+@media (min-width:900px) and (orientation:landscape){
+  body[data-tab="courses"]{padding-left:clamp(32px,4vw,120px);padding-right:clamp(32px,4vw,120px)}
+  body[data-tab="courses"] .wrap,body[data-tab="courses"] .ptitle{max-width:1500px}
+  body[data-tab="courses"] .ptitle h2{font-size:36px}
+  body[data-tab="courses"] .grid{grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:24px}
+  body[data-tab="courses"] .grid>.s-courses,body[data-tab="courses"] .grid>.s-wish{grid-column:auto}
+  body[data-tab="courses"] .grid>.card .ch h2{font-size:22px}
+  body[data-tab="courses"] .s-courses .in,body[data-tab="courses"] .s-courses .btn{font-size:17px;min-height:46px}
+  body[data-tab="courses"] .s-courses .cchk{padding:13px 16px;gap:13px}
+  body[data-tab="courses"] .s-courses .cchk .circ{width:26px;height:26px}
+  body[data-tab="courses"] .s-courses .cchk .ct{font-size:17.5px}
+  body[data-tab="courses"] .s-wish .wtot{font-size:16px}
+  body[data-tab="courses"] .s-wish .wchips{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:12px}
+  body[data-tab="courses"] .s-wish .wchips>:not(.wrow){grid-column:1/-1}
+  body[data-tab="courses"] .s-wish .wrow{padding:16px 18px;gap:14px;border-radius:22px;min-height:84px}
+  body[data-tab="courses"] .s-wish .wrow .em{font-size:32px;width:40px}
+  body[data-tab="courses"] .s-wish .wrow .t{font-size:18px;line-height:1.25;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+  body[data-tab="courses"] .s-wish .wrow .sub{font-size:15px}
+}
